@@ -1,8 +1,19 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
 
-const lightCodeTheme = require("prism-react-renderer/themes/github");
-const darkCodeTheme = require("prism-react-renderer/themes/dracula");
+const githubTheme = require("prism-react-renderer/themes/github");
+const draculaTheme = require("prism-react-renderer/themes/dracula");
+
+// Prism themes keep their token colours but sit on the brand code wells:
+// haze (#ECEDFA) in light, night-700 (#1D196B) in dark. See src/css/brand.css.
+const lightCodeTheme = {
+  ...githubTheme,
+  plain: { ...githubTheme.plain, color: "#040035", backgroundColor: "#ECEDFA" },
+};
+const darkCodeTheme = {
+  ...draculaTheme,
+  plain: { ...draculaTheme.plain, color: "#F1F2FD", backgroundColor: "#1D196B" },
+};
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -14,7 +25,7 @@ const config = {
   projectName: "docs",
   trailingSlash: false,
   onBrokenLinks: "throw",
-  favicon: "img/favicon.png",
+  favicon: "img/brand/favicon.ico",
   plugins: [
     async function myPlugin(context, options) {
       return {
@@ -116,6 +127,13 @@ const config = {
 
   headTags: [
     {
+      tagName: "link",
+      attributes: {
+        rel: "apple-touch-icon",
+        href: "/img/brand/apple-icon.png",
+      },
+    },
+    {
       tagName: 'meta',
       attributes: {
         name: 'algolia-site-verification',
@@ -140,7 +158,10 @@ const config = {
         },
         blog: false,
         theme: {
-          customCss: require.resolve("./src/css/custom.css"),
+          customCss: [
+            require.resolve("./src/css/brand.css"),
+            require.resolve("./src/css/custom.css"),
+          ],
         },
         gtag: {
           trackingID: "G-CB91P8FVG3",
@@ -153,11 +174,15 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
+      // Social card for link previews (og:image / twitter:image).
+      image: "img/brand/badge-1024.png",
       navbar: {
         title: "",
         logo: {
-          alt: "Quonfig Logo",
-          src: "img/logo.svg",
+          alt: "Quonfig",
+          src: "img/brand/wordmark-on-indigo.svg",
+          width: 138,
+          height: 25,
           href: "https://www.quonfig.com/",
         },
         items: [
@@ -218,10 +243,41 @@ const config = {
         theme: { light: "base", dark: "base" },
         options: {
           theme: "base",
+          // One set of variables serves both colour modes (Docusaurus passes
+          // the same options to each), so nodes keep a light haze fill with
+          // navy text, and lines use a mid indigo (#6672DA) that clears 4:1 on
+          // both the cream and the navy page. Text that sits directly on the
+          // page is recoloured for dark mode in src/css/custom.css.
           themeVariables: {
-            primaryColor: "#B9CBFB",
-            lineColor: "#2962F5",
-            tertiaryColor: "#E8EEFF",
+            fontFamily: '"Golos Text", ui-sans-serif, system-ui, sans-serif',
+            primaryColor: "#ECEDFA",
+            primaryTextColor: "#040035",
+            primaryBorderColor: "#4352D1",
+            secondaryColor: "#FDF0F1",
+            secondaryTextColor: "#040035",
+            secondaryBorderColor: "#ED6F78",
+            tertiaryColor: "#FEFAEE",
+            tertiaryTextColor: "#040035",
+            tertiaryBorderColor: "#C9CEF6",
+            lineColor: "#6672DA",
+            textColor: "#040035",
+            clusterBkg: "#FFFFFF",
+            clusterBorder: "#C9CEF6",
+            edgeLabelBackground: "#ECEDFA",
+            noteBkgColor: "#FCE9A6",
+            noteTextColor: "#040035",
+            noteBorderColor: "#F8D254",
+            actorBkg: "#ECEDFA",
+            actorBorder: "#4352D1",
+            actorTextColor: "#040035",
+            actorLineColor: "#6672DA",
+            signalColor: "#6672DA",
+            signalTextColor: "#040035",
+            labelBoxBkgColor: "#ECEDFA",
+            labelBoxBorderColor: "#4352D1",
+            labelTextColor: "#040035",
+            loopTextColor: "#040035",
+            sequenceNumberColor: "#FFFFFF",
           },
         },
       },

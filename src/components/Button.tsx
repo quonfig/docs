@@ -11,7 +11,7 @@ const Button = ({ label, href, type = "primary" }) => {
     return (
       <a
         href={href}
-        className="px-6 py-3 md:px-8 md:py-4 bg-white border border-solid border-brand-purple rounded-full justify-center items-center inline-flex hover:no-underline hover:bg-brand-slate hover:text-white"
+        className="px-6 py-3 md:px-8 md:py-4 bg-white text-brand-slate border border-solid border-brand-purple rounded-full justify-center items-center inline-flex hover:no-underline hover:bg-brand-purple hover:text-white"
       >
         <div className="text-md md:text-xl font-medium leading-tight tracking-wide font-display">
           {label}

@@ -33,7 +33,7 @@ function HomepageHeader() {
 }
 
 const linkClasses =
-  "flex flex-col items-center bg-brand-purple-light dark:bg-slate-700 text-lg font-bold rounded-xl p-4 lg:p-8 border-4 border-solid border-brand-purple-light dark:border-brand-slate hover:border-brand-purple dark:hover:border-brand-coral hover:no-underline";
+  "flex flex-col items-center bg-brand-purple-light dark:bg-[#100C50] text-lg font-bold rounded-xl p-4 lg:p-8 border-4 border-solid border-brand-purple-light dark:border-[#100C50] hover:border-brand-purple dark:hover:border-[#A9B2F5] hover:no-underline";
 
 const imgStyles = { maxWidth: "200px", width: "100%", padding: "1rem" };
 

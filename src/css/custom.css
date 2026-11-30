@@ -10,64 +10,150 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url("https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,700;0,800;1,400;1,700;1,800&family=Golos+Text:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,700;0,800;1,400;1,700;1,800&family=Golos+Text:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
 
+/*
+ * Brand colours, fonts and roles come from src/css/brand.css (the --brand-*
+ * tokens, generated from brand/ at the monorepo root by scripts/sync-brand.mjs).
+ * This file maps them onto Infima's --ifm-* variables. The --color-brand-*
+ * aliases below are kept for the Tailwind classes in tailwind.config.js.
+ */
 :root {
-  /* quonfig brand colors */
-  --color-brand-slate: #040035;
+  --color-brand-slate: var(--brand-navy);
   --color-brand-slate-light: #e5e5ea;
-  --color-brand-purple: #4352d1;
-  --color-brand-purple-light: #ecedfa;
-  --color-brand-coral: #ed6f78;
-  --color-brand-coral-light: #fdf0f1;
-  --color-brand-yellow: #f8d254;
-  --color-brand-yellow-light: #fefaee;
+  --color-brand-purple: var(--brand-indigo);
+  --color-brand-purple-light: var(--brand-haze);
+  --color-brand-coral: var(--brand-coral);
+  --color-brand-coral-light: var(--brand-blush);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-yellow-light: var(--brand-cream);
 
-  /* quonfig overrides */
-  --ifm-font-family-base: "Golos Text";
-  --ifm-heading-font-family: "Barlow";
+  /* Type */
+  --ifm-font-family-base: var(--brand-font-body);
+  --ifm-heading-font-family: var(--brand-font-display);
+  --ifm-font-family-monospace: var(--brand-font-mono);
   --ifm-h1-font-size: 2rem;
-  --ifm-color-content: var(--color-brand-slate);
-  --ifm-navbar-link-color: white;
+  --ifm-code-font-size: 90%;
 
-  --ifm-color-primary: var(--color-brand-purple);
-  --ifm-color-primary-dark: #29784c;
-  --ifm-color-primary-darker: #277148;
-  --ifm-color-primary-darkest: #205d3b;
-  --ifm-color-primary-light: #33925d;
-  --ifm-color-primary-lighter: #359962;
-  --ifm-color-primary-lightest: #3cad6e;
-  --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+  /* Grounds and text (light): cream page, white raised surfaces, navy text */
+  --ifm-background-color: var(--brand-ground);
+  --ifm-background-surface-color: var(--brand-ground-raised);
+  --ifm-color-content: var(--brand-text);
+  --ifm-font-color-base: var(--brand-text);
+  --ifm-color-content-secondary: var(--brand-text-muted);
+  --ifm-toc-border-color: var(--brand-border-cream);
+  --ifm-hr-background-color: var(--brand-border-cream);
+  --ifm-table-border-color: var(--brand-border-cream);
+  --ifm-code-background: var(--brand-ground-sunken);
+
+  /* Indigo ramp. Links use --ifm-link-color (indigo-deep, 7:1 on cream). */
+  --ifm-color-primary: #4352d1;
+  --ifm-color-primary-dark: #3a47b8;
+  --ifm-color-primary-darker: #3542ae;
+  --ifm-color-primary-darkest: #2b3690;
+  --ifm-color-primary-light: #5a67d7;
+  --ifm-color-primary-lighter: #6672da;
+  --ifm-color-primary-lightest: #8a93e3;
+  --ifm-link-color: var(--brand-text-accent);
+
+  /* Navbar: indigo in both modes, carrying the wordmark-on-indigo logo */
+  --ifm-navbar-background-color: var(--brand-ground-brand);
+  --ifm-navbar-link-color: var(--brand-text-on-brand);
+  --ifm-navbar-link-hover-color: var(--brand-yellow);
+  --ifm-navbar-shadow: none;
+
+  --docusaurus-highlighted-code-line-bg: rgba(67, 82, 209, 0.12);
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
+/*
+ * Dark mode: the night scale from the *-Dark app boards. Navy page, night-800
+ * raised surfaces, night-700 code wells, and a light indigo accent that keeps
+ * 9:1 contrast on navy. (The html prefix out-ranks Infima's own dark block.)
+ */
 html[data-theme="dark"] {
-  --ifm-color-primary: var(--color-brand-coral);
-  --ifm-color-primary-dark: #21af90;
-  --ifm-color-primary-darker: #1fa588;
-  --ifm-color-primary-darkest: #1a8870;
-  --ifm-color-primary-light: #29d5b0;
-  --ifm-color-primary-lighter: #32d8b4;
-  --ifm-color-primary-lightest: #4fddbf;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+  --ifm-background-color: var(--brand-ground);
+  --ifm-background-surface-color: var(--brand-ground-raised);
+  --ifm-color-content: var(--brand-text);
+  --ifm-font-color-base: var(--brand-text);
+  --ifm-color-content-secondary: var(--brand-text-muted);
+  --ifm-toc-border-color: var(--brand-border);
+  --ifm-hr-background-color: var(--brand-border);
+  --ifm-table-border-color: var(--brand-border-strong);
+  --ifm-code-background: var(--brand-ground-sunken);
+  --ifm-card-background-color: var(--brand-ground-raised);
+  --ifm-dropdown-background-color: var(--brand-ground-raised);
 
-  /* quonfig overrides */
-  /* NOTE: I had to add the html prefix to increase the specificity for some of these overrides to actually work */
-  --ifm-background-color: var(--color-brand-slate);
+  --ifm-color-primary: #a9b2f5;
+  --ifm-color-primary-dark: #8e99f0;
+  --ifm-color-primary-darker: #828eee;
+  --ifm-color-primary-darkest: #5b6ae8;
+  --ifm-color-primary-light: #bcc3f7;
+  --ifm-color-primary-lighter: #c6ccf8;
+  --ifm-color-primary-lightest: #e1e4fb;
+  --ifm-link-color: var(--brand-text-accent);
+
+  --ifm-menu-color: var(--brand-text-muted);
+  --ifm-menu-color-active: var(--brand-text);
+  --ifm-menu-color-background-active: var(--brand-night-700);
+  --ifm-menu-color-background-hover: var(--brand-night-800);
+
+  --docusaurus-highlighted-code-line-bg: rgba(169, 178, 245, 0.16);
 }
 
 .navbar {
-  background-color: var(--color-brand-slate);
-  color: white;
+  background-color: var(--brand-ground-brand);
+  color: var(--brand-text-on-brand);
+}
+
+/*
+ * Search box on the indigo navbar, both modes: a translucent white pill with
+ * light text, so it reads as part of the bar instead of a pale block. Scoped
+ * to the navbar button; the search modal keeps DocSearch's own theme.
+ */
+.navbar .DocSearch-Button {
+  --docsearch-searchbox-background: rgba(255, 255, 255, 0.14);
+  --docsearch-subtle-color: rgba(255, 255, 255, 0.35);
+  --docsearch-muted-color: var(--brand-text-on-brand-muted);
+  --docsearch-key-background: rgba(4, 0, 53, 0.35);
+  --docsearch-key-color: var(--brand-text-on-brand-muted);
+}
+.navbar .DocSearch-Button:hover {
+  --docsearch-searchbox-background: rgba(255, 255, 255, 0.22);
+}
+
+/* The wordmark SVG is wide and short; size it by height. */
+.navbar__logo {
+  height: 1.5rem;
 }
 
 .footer--dark {
-  background-color: var(--color-brand-slate);
+  --ifm-footer-background-color: var(--brand-navy);
+  background-color: var(--brand-navy);
+}
+
+html[data-theme="dark"] .footer--dark {
+  border-top: 1px solid var(--brand-border);
 }
 
 h1 {
   font-weight: 800;
+}
+
+/* JetBrains Mono ships ligatures (=== becomes one glyph); show code as typed. */
+code,
+pre,
+kbd {
+  font-variant-ligatures: none;
+}
+
+/* Code blocks: a hairline so the haze/night well reads against the page. */
+.theme-code-block {
+  border: 1px solid var(--brand-border-accent);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .theme-code-block {
+  border-color: var(--brand-border);
 }
 
 @media (min-width: 768px) {
@@ -90,6 +176,23 @@ summary h4 {
  * rendered white-on-white — the menu looked blank. Re-color the drawer links
  * with the theme-aware menu color so they're readable in both modes.
  */
+/*
+ * The drawer inherits the navbar's indigo by default. Keep indigo only on its
+ * top row (which carries the on-indigo wordmark) and give the menu the page
+ * ground, so menu text keeps full contrast in both modes.
+ */
+.navbar-sidebar {
+  background-color: var(--ifm-background-color);
+}
+.navbar-sidebar__brand {
+  background-color: var(--brand-ground-brand);
+  color: var(--brand-text-on-brand);
+}
+.navbar-sidebar__brand .navbar__toggle,
+.navbar-sidebar__brand .clean-btn {
+  color: var(--brand-text-on-brand);
+}
+
 .navbar-sidebar .menu__link,
 .navbar-sidebar .menu__link.text-white,
 .navbar-sidebar .navbar__link,
@@ -156,4 +259,26 @@ summary h4 {
 }
 .sidebar-beta > .menu__link {
   justify-content: flex-start;
+}
+
+/*
+ * Mermaid in dark mode. The theme variables in docusaurus.config.js are shared
+ * by both modes, so the parts of a diagram that sit straight on the page (or on
+ * a subgraph fill) are recoloured here: subgraphs become night-800 panels and
+ * free-standing text turns light. Nodes keep their haze fill and navy text.
+ */
+html[data-theme="dark"] .docusaurus-mermaid-container .cluster rect {
+  fill: var(--brand-night-800) !important;
+  stroke: var(--brand-night-400) !important;
+}
+html[data-theme="dark"] .docusaurus-mermaid-container .cluster-label,
+html[data-theme="dark"] .docusaurus-mermaid-container .cluster-label span,
+html[data-theme="dark"] .docusaurus-mermaid-container .cluster text {
+  color: var(--brand-text) !important;
+  fill: var(--brand-text) !important;
+}
+html[data-theme="dark"] .docusaurus-mermaid-container .messageText,
+html[data-theme="dark"] .docusaurus-mermaid-container .loopText,
+html[data-theme="dark"] .docusaurus-mermaid-container .loopText > tspan {
+  fill: var(--brand-text) !important;
 }

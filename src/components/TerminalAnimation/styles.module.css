@@ -1,10 +1,13 @@
+/* Brand night palette (src/css/brand.css): a navy terminal on the cream page,
+   lifted to night-800 on the navy page in dark mode. */
 .terminal {
-  --term-bg: #0d1117;
-  --term-fg: #e6edf3;
-  --term-dim: #8b949e;
-  --term-ok: #3fb950;
-  border: 1px solid #30363d;
-  border-radius: 8px;
+  --term-bg: var(--brand-navy);
+  --term-fg: #f1f2fd;
+  --term-dim: #8e99f0;
+  --term-ok: var(--brand-mint);
+  --term-rule: var(--brand-night-600);
+  border: 1px solid var(--brand-night-500);
+  border-radius: var(--brand-radius-md);
   background: var(--term-bg);
   margin: 1rem 0 1.5rem;
   overflow: hidden;
@@ -14,14 +17,19 @@
   display: flex;
   gap: 6px;
   padding: 10px 12px;
-  border-bottom: 1px solid #21262d;
+  border-bottom: 1px solid var(--term-rule);
 }
 
 .bar span {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #30363d;
+  background: var(--brand-night-400);
+}
+
+:global(html[data-theme="dark"]) .terminal {
+  --term-bg: var(--brand-night-800);
+  border-color: var(--brand-night-400);
 }
 
 .body {
