@@ -130,7 +130,7 @@ const MyComponent = () => {
 
 Now we can create a rule that will enable the feature for anyone whose `featureRequests.v2-beta` is the string `"true"`.
 
-![UI matching our context key](/img/docs/how-tos/optin-ff.jpg)
+![UI matching our context key](/img/docs/how-tos/optin-ff.png)
 
 By being explicit about it in the UI, we've ensured that this capability only exists for flags where we'd like this to be true.
 
