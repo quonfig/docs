@@ -4,7 +4,7 @@ sidebar_label: Slack Integration
 ---
 
 
-![image](/img/docs/tools/devtools-slack.jpg)
+![Quonfig posting change notifications in a Slack channel: who changed what, the commit message, and the redline for each flag, config or log level](/img/docs/tools/devtools-slack.png)
 
 The Slack integration sends a message to a channel of your choice every time a flag, config, segment, or log-level changes in a workspace. Each message shows the same redline as the in-app audit trail, as plain text, so what your team sees in Slack matches what they see in the UI.
 
