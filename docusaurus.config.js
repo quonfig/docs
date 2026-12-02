@@ -221,10 +221,6 @@ const config = {
                 label: "Stack Overflow",
                 href: "https://stackoverflow.com/questions/tagged/quonfig",
               },
-              {
-                label: "Twitter",
-                href: "https://twitter.com/quonfighq",
-              },
             ],
           },
           {
