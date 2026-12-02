@@ -175,4 +175,5 @@ Practical rules:
 - Don't pipe `qfg run` output into chat, logs, or CI artifacts in ways that would reveal resolved values.
 - The child process can leak its env in stack traces, crash dumps, and debug endpoints. Treat it as such.
 - To check which secret a run will inject without printing it, use `qfg get <key> --environment=<env>`: for secrets it shows a redacted fingerprint, not the value. See [Checking a secret without revealing it](/docs/explanations/features/secret-management#checking-a-secret-without-revealing-it).
-- For the most sensitive secrets, prefer the encrypted-secret pattern documented in [Secret Management](/docs/explanations/features/secret-management) — Quonfig stores ciphertext, the SDK decrypts in-process, and the plaintext never lands in `printenv`-visible env vars.
+- [Secrets](/docs/explanations/features/secret-management) are decrypted by `qfg run` on the machine that runs it, with the private key in the value's keyset env var (`QUONFIG_KEYSET`, `QUONFIG_KEYSET_PROD`, ...). A secret it can't decrypt fails the run before the child starts; the encrypted text is never passed on as the value.
+- Where your code can call the SDK, read the secret with the SDK instead: it decrypts in-process, so the plaintext never lands in `printenv`-visible env vars.

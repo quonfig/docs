@@ -4,95 +4,164 @@ sidebar_label: Secret Management
 sidebar_position: 2
 ---
 
-:::warning Major changes coming
-Secrets are being redesigned. Please check with Jeff (hello@quonfig.com) before using this feature.
-:::
+Quonfig stores secrets (API keys, database passwords, webhook signing keys) next to your other configs, encrypted on your machine before they reach Quonfig. Your backend applications read them with the same getters they use for any string config, and the SDK decrypts them in your process.
 
-Quonfig has zero-knowledge support for [sharing your secrets](https://quonfig.com/features/secrets) between developers and between your different applications. We use simple & straightforward cryptography and Quonfig never sees anything unencrypted. This simplifies sharing secrets for local development and sharing secrets between multiple applications or languages because you only need a single encryption/decryption secret. (Multiple secrets is perfectly fine too, use as many as you require).
+One rule covers the whole design:
 
-Quonfig owns:
-- CLI to locally encrypt and push to Quonfig
-- Distributing the encrypted values to your systems
-- SDKs to decrypt `Quonfig.get("my-secret") => "the message"`
+> **Permission decides who can write a secret. The private key decides who can read it.**
 
-You own:
-- Sharing the encryption/decryption secret(s) with the correct people / services
+- Anyone whose Quonfig role lets them change a config can write a secret into it. Writing needs no key you have to share.
+- Only a process holding the matching private key can read it. Quonfig never has that key.
 
-## How Does It Work
+## How it works
 
-1. You create a `secret key` with the CLI. This is a series of random bytes that you keep secret.
-2. This `secret key` needs to be available on developer machines to encrypt and in deployed environments to decrypt, you do this via your existing process for sharing environment variables.
-3. You use our [CLI](/docs/tools/cli) to encrypt the string you want to keep secret.
-4. Quonfig will share the encrypted contents with your applications.
-5. Your applications will decrypt the contents with the `secret key`.
+A **keyset** is a named lock. It has two halves:
 
-## Walkthrough
+| Half | Where it lives | Who needs it |
+|---|---|---|
+| Public key (`qf1-pub-...`) | your workspace repo, in `quonfig.json` | anyone writing a secret; the `qfg` CLI reads it for you |
+| Private key (`qf1-priv-...`) | an environment variable named after the keyset, on each server that reads the secrets, and in your password manager | only the runtimes (and people) that must read the secrets |
 
-Quonfig secret management uses standard Quonfig dynamic configuration to store and share your secrets between your applications.
+The keyset's name is also the name of that environment variable. It is `QUONFIG_KEYSET` or starts with `QUONFIG_KEYSET_`, for example `QUONFIG_KEYSET_PROD`.
 
-In particular, it uses two special types of configuration attributes: `decryptWith` and `provided`. Let's see how these work together.
+1. An admin creates a keyset once with `qfg secret create-keyset`. The public key goes into `quonfig.json`; the private key is printed once.
+2. You put the private key in the environment variable of the same name on every server that reads those secrets, the same way you set any other secret env var.
+3. Anyone with write access runs `qfg create --secret` or `qfg set-default --secret`. The CLI encrypts the value on their machine with the public key and stores only the encrypted text.
+4. Quonfig delivers the encrypted text to your backend applications.
+5. The SDK finds the private key in the environment variable the value names and decrypts it when your code reads the key.
 
-### Step 1: Create an Encryption Key
+A common setup is two keysets: `QUONFIG_KEYSET` for development and staging, and `QUONFIG_KEYSET_PROD` for production. Use more if you want separate trust groups, for example a keyset that only your payments service holds.
 
-:::info Already have an encryption key?
-Most workspaces need only one. Check with `qfg info quonfig.secrets.encryption.key`: if it exists, it names the env var it is provided by. Make sure that variable is set in your shell (`[ -n "$QUONFIG_SECRET_KEY_DEFAULT" ] && echo set`, with your variable's name) and skip to [Step 2](#step-2-encrypt-something). Don't create the key again; `qfg create` refuses a key that already exists.
-:::
+### What is stored
 
-Quonfig allows you to declare that a configuration value will be *"provided by"* an environment variable. Quonfig will store a config that is kind of an empty vessel. It is a pointer that says "find my value from this ENV VAR".
+A secret lives in its own file in the `secrets/` directory of the workspace repo, beside `configs/` and `feature-flags/`. It has the same shape as a config: a default, per-environment rules and targeting. Its type is `secret` and its values are always strings that look like this:
 
-We want Quonfig to have zero knowledge of your encryption key, so we'll use these provided values so you don't have to tell us the encryption key.
-
-#### Create the Provided By Env Var Config
-
-```bash
-qfg create quonfig.secrets.encryption.key --env-var=QUONFIG_SECRET_KEY_DEFAULT --type string --confidential
+```
+qf1:QUONFIG_KEYSET_PROD:9c1e2f3a:4omlb-yZJdo1UPuCPYuiC0DXjew_IKvfdr8h...
 ```
 
-This creates:
-1. A config called `quonfig.secrets.encryption.key`
-2. That will resolve to `QUONFIG_SECRET_KEY_DEFAULT`
-3. That won't report/print the value because it's `--confidential`
+That is the format version (`qf1`), the keyset, the fingerprint of the public key it was encrypted to, and the encrypted payload. The public keys in `quonfig.json` look like this:
 
-#### Put something in the vessel locally
-
-We'll generate a secure series of random bytes to be our encryption key.
-```bash
-> qfg generate-new-hex-key
-17f65155e45a42777d89091e40cddc5541ac4851c44134f86db7a408a7fea5a8
+```json
+{
+  "secrets": {
+    "keysets": {
+      "QUONFIG_KEYSET": { "publicKeys": ["qf1-pub-KOHi3-DVoS1EBQRRMx1U4xfLVYc5PV-w-Ef61q7ZKyc"] },
+      "QUONFIG_KEYSET_PROD": { "publicKeys": ["qf1-pub-rkDDmoo6EO01u3sOAko8pOL0WfHv7PdplmDYJ2GXnw8"] }
+    }
+  }
+}
 ```
 
-Now we put this into our environment using something like a `.env.local` file.
+A secret key shares the key namespace with flags and configs: `stripe.api-key` can be a secret or a config, not both.
+
+The encryption is X25519, HKDF-SHA256 and AES-256-GCM, with a fresh key for every value.
+
+## Minimum SDK versions
+
+Only backend SDKs read secrets. Every service that reads a secret needs at least these versions:
+
+| SDK | Package | Minimum version |
+|---|---|---|
+| [Node.js](/docs/sdks/node) | `@quonfig/node` | 2.3.0 |
+| [Go](/docs/sdks/go) | `github.com/quonfig/sdk-go/v2` | 2.2.0 |
+| [Python](/docs/sdks/python) | `quonfig` | 3.2.0 |
+| [Ruby](/docs/sdks/ruby) | `quonfig` gem | 2.3.0 (Ruby 3.2 or newer, with OpenSSL; X25519 needs Ruby 3.1+ and the openssl gem 3.0+, which the gem's floor already covers) |
+| [Java](/docs/sdks/java) | `com.quonfig:sdk-java` | 2.5.0 |
+| [.NET](/docs/sdks/dotnet) | `Quonfig.Sdk` | 2.3.0 |
+| [`qfg` CLI](/docs/tools/cli) | `@quonfig/cli` | 0.14.0 |
+
+The OpenFeature providers read secrets through the SDK they wrap, so the SDK version above is what counts.
+
+An older SDK does not fail on a secret, which is why this matters:
+
+- **Over the network** (an SDK key), an older SDK returns the encrypted `qf1:...` text as if it were the value. Your code then passes a string like `qf1:QUONFIG_KEYSET_PROD:...` to Stripe or your database, which fails with a confusing credentials error.
+- **From a local directory** (datadir mode), an older SDK never reads `secrets/`, so the key is missing.
+
+Upgrade every backend service that reads a secret before you create it. When you write the first secret in a workspace, the CLI reminds you and links to this page.
+
+**Browser and mobile SDKs never receive secrets.** The JavaScript, React, React Native and Swift SDKs use frontend keys, and Quonfig never sends a secret to a frontend key, whatever the secret's settings. The server-side evaluation endpoints (including OFREP) never return secrets either, because Quonfig cannot decrypt them.
+
+## Set up a keyset
+
+Check what the workspace already has:
+
 ```bash
-#.env.local
-QUONFIG_SECRET_KEY_DEFAULT=17f65155e45a42777d89091e40cddc5541ac4851c44134f86db7a408a7fea5a8
+qfg secret status
 ```
 
-If we run our application now and call `Quonfig.get("quonfig.secrets.encryption.key")` we'll get `17f65155e45a42777d89091e40cddc5541ac4851c44134f86db7a408a7fea5a8`.
+It lists each keyset in `quonfig.json`, its keys by fingerprint, whether your shell holds the matching private key, and how many secrets use each key. It never prints a key or a value, and it writes nothing. If the keyset you need exists, skip to [Write a secret](#write-a-secret).
 
-
-## Step 2: Encrypt Something
-
-#### Encrypt a value
-
-`qfg create --secret` creates a string config whose value is encrypted on your machine before anything is sent. Run it with no value and it asks for one; what you type shows only as `*`:
+To create one (a workspace admin, because it changes `quonfig.json`):
 
 ```bash
-qfg create my.api.key --secret
+qfg secret create-keyset QUONFIG_KEYSET_PROD
 ```
 
-This will:
-1. Assume that we are using the value of `quonfig.secrets.encryption.key` to encrypt.
-2. Pull the key from our environment.
-3. Use that key to encrypt the value you entered.
-4. Push an encrypted blob to Quonfig under the key `my.api.key`.
+This makes a new key pair on your machine, commits the public key to `quonfig.json`, and then prints the private key entry once:
 
-The command never prints the value back. It confirms with a redacted fingerprint instead, something like `[encrypted *****3fa9c, 51 chars, ends …a1b2]` (see [Checking a secret without revealing it](#checking-a-secret-without-revealing-it)).
+```
+✔ Created keyset QUONFIG_KEYSET_PROD with key 9c1e2f3a (commit 3b0c...).
 
-:::info Secrets are always strings
-A secret is a `string` config, and the SDKs return the decrypted value as a string. `--secret` works with `--type string` only, and you don't need to pass the type: `create --secret` uses `string`. To keep structured data secret, [store JSON as a string secret](#storing-json-in-a-secret).
-:::
+Private key entry for QUONFIG_KEYSET_PROD, shown once (Quonfig does not keep it):
 
-#### Keep the value out of your shell history
+qf1-priv-...
+```
+
+Quonfig does not keep the private key. Right away:
+
+1. Save it in your password manager (1Password or similar). If it is lost, nothing encrypted to that key can be read.
+2. Set it as the value of `QUONFIG_KEYSET_PROD` on every server that reads production secrets, through your host's secret settings (Fly secrets, Kubernetes secrets, AWS Secrets Manager, and so on).
+
+```bash
+QUONFIG_KEYSET_PROD="qf1-priv-..."
+```
+
+Don't commit it, log it, or paste it into chat or tickets. Default secret scanners such as gitleaks don't recognize the `qf1-priv-` format; add a rule for `qf1-priv-[A-Za-z0-9_-]{43}` if you want yours to catch one.
+
+## Write a secret
+
+Writing needs only the public key, which the CLI reads from the workspace. You don't need any private key in your shell.
+
+```bash
+# Prompts for the value and shows only *
+qfg create stripe.api-key --secret
+
+# Or read it from a local env var or stdin, so it stays out of shell history
+qfg create stripe.api-key --secret --value-from-env STRIPE_API_KEY
+op read "op://Engineering/Stripe/secret key" | qfg create stripe.api-key --secret --value-stdin
+```
+
+Set a different value per environment with `set-default`:
+
+```bash
+qfg set-default stripe.api-key --environment=production --secret \
+  --keyset QUONFIG_KEYSET_PROD --value-from-env STRIPE_LIVE_KEY --confirm
+```
+
+Which keyset a value is encrypted to:
+
+- An update keeps the keyset of the value it replaces.
+- `--keyset` picks one explicitly. On an update it moves the value to that keyset, and the CLI warns that servers holding only the old keyset can no longer read it.
+- With only one keyset in the workspace, the CLI uses it.
+- With several keysets and nothing to inherit, it asks, or fails when it can't ask (scripts, CI, agents). Pass `--keyset` there.
+- With no keysets, it tells you an admin has to create one first.
+
+Changing a secret is the same command with the new value. Once a key is a secret, `set-default` encrypts new values for it even without `--secret`. To change the default that environments without their own rules inherit, use `--environment="[Default]"`.
+
+The CLI never prints the value back. It confirms with a redacted summary:
+
+```
+✔ Set production fallback to [encrypted QUONFIG_KEYSET_PROD/9c1e2f3a *****3fa9c, 51 chars, ends …a1b2].
+```
+
+A few limits today:
+
+- **Secrets are strings.** `--secret` implies `--type string`. See [Storing JSON in a secret](#storing-json-in-a-secret).
+- **The CLI is the only writer.** The Quonfig app shows secrets masked and read-only. The [REST API](/docs/api/rest-api) and the [MCP server](/docs/api/mcp-server) return a secret's encrypted text and refuse to write one (`SECRET_NOT_WRITABLE`).
+- **No change requests.** `--propose` and `--cr` can't carry a secret yet; write it directly.
+
+### Keep the value out of your shell history
 
 `--value="..."` works, but it puts the plaintext in your shell history, in the process list while the command runs, and in any terminal log or recording. For scripts, CI and anything you paste, pass the value one of these ways instead:
 
@@ -105,157 +174,46 @@ set -a; source ./.env.local; set +a
 
 # From stdin: a file, a pipe, or a password manager's CLI
 qfg create my.api.key --secret --value-stdin < ./stripe-key.txt
-op read "op://Engineering/Stripe/secret key" | qfg create my.api.key --secret --value-stdin
 ```
 
-- `--value-from-env <VAR>` reads the value from a variable in **your local environment, once, at the moment you run the command**. It fails if the variable is unset or empty. The variable must be exported: a plain `source file.env` of `KEY=value` lines sets shell variables that `qfg` can't see, so use `set -a; source file.env; set +a` or `export VAR`.
-- `--value-stdin` reads the value from stdin and strips one trailing newline, so `echo`-style input and files that end in a newline store what you expect. If stdin is your terminal rather than a pipe or file, it asks for the value without echoing it.
+- `--value-from-env <VAR>` reads the value from a variable in **your local environment, once, at the moment you run the command**. It fails if the variable is unset or empty, and the variable must be exported.
+- `--value-stdin` reads the value from stdin and strips one trailing newline. If stdin is your terminal, it asks for the value without echoing it.
 
-Both work on `qfg create` and `qfg set-default`, with or without `--secret`, and you pass only one of `--value`, `--value-stdin`, `--value-from-env` and `--env-var`.
+Don't confuse `--value-from-env` with `--env-var`. `--env-var=DATABASE_URL` stores no value at all: it saves a pointer, and your application reads `DATABASE_URL` from **its own** environment every time it runs. That is a different feature, and a fine one when the value already lives in your host's secret settings. `--value-from-env` copies the variable's current value into Quonfig, encrypted when you add `--secret`.
 
-Don't confuse `--value-from-env` with `--env-var`. `--env-var=DATABASE_URL` stores no value at all: it saves a pointer, and your application reads `DATABASE_URL` from **its own** environment every time it runs (that's how the encryption key in Step 1 works). `--value-from-env` copies the variable's current value into Quonfig, encrypted when you add `--secret`.
+## Read a secret
 
+In your application, a secret is a string config:
 
-Here's a pictorial representation of what we've done so far
-
-```mermaid
-graph
-  subgraph Configs
-    subgraph my.api.key
-      s[Value=ENCRYPTED<br/>decryptWith=quonfig.secrets.encryption.key]
-    end
-    subgraph pk[quonfig.secrets.encryption.key]
-      e[ProvidedBy=QUONFIG_SECRET_KEY_DEFAULT]
-    end
-    subgraph normal[Example Non-secret Config String]
-      n[Value=TheValue]
-    end
-  end
-  subgraph .env.local
-    ev[QUONFIG_SECRET_KEY_DEFAULT=ABCDE12345]
-  end
-  ev-->e
-  pk-->s
+```typescript
+const stripeKey = quonfig.getString("stripe.api-key");
 ```
 
-## Step 3: Using the Secret
+The SDK reads the private key from the environment variable the value names (`QUONFIG_KEYSET_PROD` above) and decrypts it in your process. If the variable is missing, malformed, or doesn't hold the right key, only that read fails: startup still succeeds, every other config works, and the getter returns your default (or raises, depending on your SDK's settings). The error names the keyset and fingerprint it needed, never key material or the value. Telemetry reports a secret's evaluations redacted, never the plaintext.
 
-Locally, we're all set. We can use the language appropriate form of `Quonfig.get("my.api.key")` and the library will decrypt our secret.
+For a value your app can't run without, read it without a default so a missing key fails loudly. Each SDK page shows how: [Node.js](/docs/sdks/node#secrets), [Go](/docs/sdks/go), [Python](/docs/sdks/python), [Ruby](/docs/sdks/ruby), [Java](/docs/sdks/java), [.NET](/docs/sdks/dotnet).
 
-To use the secret in another environment, you just need to get `QUONFIG_SECRET_KEY_DEFAULT=17f65155e45a42777d89091e40cddc5541ac4851c44134f86db7a408a7fea5a8`
-set in that environment.
+For tools that read secrets from the environment before your code runs (`drizzle-kit migrate`, `next build`), use [`qfg run`](/docs/tools/qfg-run). It decrypts with the same `QUONFIG_KEYSET*` variables and puts the values in the child process's environment without printing them.
 
-## Separate Keys For Different Environments
-
-So far, we've shared the same secret for development and staging, but it's very likely you'll want a different key for your production secrets. This is no problem. The nature of `provided` means that our `quonfig.secrets.encryption.key` can resolve to different ENV vars in different environments.
-
-#### Generate a second secret
-```bash
-> qfg generate-new-hex-key
-994899132443777d89091e40cddc5541abdeff123830488a7fea173b3b1b2b38
-```
-
-#### Put that secret into a separate env var
-
-Why use a second env var? Well, you aren't required to. You could share the same name for the env var in all your environments.
-
-The trick is that this can make using the CLI locally more challenging. Locally, the CLI will need to be able to encrypt for both the default and production environments. We find it is easier to have them use different names so they don't collide locally. Here's what that looks like
-
-```bash
-#.env.local
-QUONFIG_SECRET_KEY_DEFAULT=17f65155e45a42777d89091e40cddc5541ac4851c44134f86db7a408a7fea5a8
-QUONFIG_SECRET_KEY_PRODUCTION=994899132443777d89091e40cddc5541abdeff123830488a7fea173b3b1b2b38
-```
-
-#### Update the quonfig.secrets.encryption.key to look for the other ENV var in production
-```bash
-$ qfg set-default quonfig.secrets.encryption.key --environment=production \
-    --env-var=QUONFIG_SECRET_KEY_PRODUCTION --confidential --confirm
-✔ Set production fallback to be provided by `QUONFIG_SECRET_KEY_PRODUCTION` (confidential).
-```
-
-Without `--confirm`, the CLI asks you to confirm the change first. If production had no rules of its own, the success line also says it copied them from the default rules first.
-
-Using one key for every environment is fine too; then there's nothing to do here, and production secrets are encrypted with the same `QUONFIG_SECRET_KEY_DEFAULT`.
-
-This is now the mapping of environment to ENV Var.
-
-```mermaid
-graph
-  subgraph YourOrg
-    subgraph QUONFIG_SECRET_KEY_DEFAULT
-      Development
-      Test
-      Staging
-    end
-    subgraph QUONFIG_SECRET_KEY_PRODUCTION
-      Production
-    end
-
-  end
-```
-We can also see this by running `qfg info`.
-```bash
-$ qfg info quonfig.secrets.encryption.key
-
-- Default: `QUONFIG_SECRET_KEY_DEFAULT` via ENV
-- Development: [inherit]
-- Production: `QUONFIG_SECRET_KEY_PRODUCTION` via ENV
-
-No evaluations in the past 24 hours
-```
-
-
-#### Set a Secret in Production
-
-Finally, let's set a production secret.
-
-```bash
-qfg set-default my.api.key --environment=production --secret --value-from-env STRIPE_LIVE_KEY --confirm
-```
-
-The value is encrypted with the key `quonfig.secrets.encryption.key` resolves to in production (`QUONFIG_SECRET_KEY_PRODUCTION`), so that variable has to be set in your shell. `--confirm` skips the confirmation prompt; without it, a non-interactive run (a script, CI, an agent) stops and asks you to pass it. The confirmation prompt and the success line show the redacted fingerprint, never the plaintext:
-
-```
-✔ Set production fallback to [encrypted *****3fa9c, 51 chars, ends …a1b2].
-```
-
-Rotating a secret is the same command with the new value. A few things to know:
-
-- Once a config holds an encrypted value, `set-default` encrypts new values for it automatically, even without `--secret`.
-- If production had no rules of its own, they're copied from the default first, and the command says so.
-- To change the default that every environment without its own rules inherits, use `--environment="[Default]"`.
-- If you run `set-default` interactively on a secret, the value prompt shows only `*`.
-
-:::tip
-Note: You can use as many encryption keys as you want. It is a common practice to have 2, one for production and one for all other environments. But you can have as many secrets as you need in order to align with the trust groups you require.
-:::
-
-## Checking a secret without revealing it
+### Checking a secret without revealing it
 
 `qfg get` on a secret prints a redacted form, not the plaintext:
 
 ```bash
-$ qfg get my.api.key --environment=production
-my.api.key is a secret: value redacted. A human can pass --reveal to print the plaintext (never do this in an agent session or CI log).
-[encrypted *****3fa9c, 51 chars, ends …a1b2]
+$ qfg get stripe.api-key --environment=production
+stripe.api-key is a secret: value redacted. A human can pass --reveal to print the plaintext (never do this in an agent session or CI log).
+[encrypted QUONFIG_KEYSET_PROD/9c1e2f3a *****3fa9c, 51 chars, ends …a1b2]
 ```
 
 The redacted line is the only thing on stdout; the note is on stderr.
 
-That line gives you enough to confirm you set the right thing without showing the value:
+- **Keyset and key** (`QUONFIG_KEYSET_PROD/9c1e2f3a`): which keyset, and which of its public keys, the value is encrypted to.
+- **Fingerprint** (`*****3fa9c`): `*****` and the first 5 hex characters of the MD5 of the stored encrypted text. SDK telemetry and the Quonfig app show the same fingerprint, so you can match them. Encryption is randomized, so every write gets a new fingerprint even when the plaintext hasn't changed: a new fingerprint means a new write landed.
+- **Length** and **last 4** (`ends …a1b2`): shown only when your shell holds the private key, because they come from the plaintext. The last 4 is shown only for values of 12 or more characters.
 
-- **Fingerprint** (`*****3fa9c`): `*****` followed by the first 5 hex characters of the MD5 of the stored **encrypted** value. The SDKs use the same fingerprint when they report evaluations of confidential values in telemetry, so you can match what the CLI shows against what your applications saw. Encryption is randomized, so every write gets a new fingerprint even when the plaintext hasn't changed: a new fingerprint means a new write landed. It can't tell you whether two environments hold the same plaintext.
-- **Length**: the number of characters in the plaintext.
-- **Last 4** (`ends …a1b2`): the last four characters of the plaintext, so you can check it against the source (most dashboards show the last four of an API key). It's shown only when the value is at least 12 characters long; for shorter values, four characters would give away too much.
+Without the private key, the line ends with `not readable here:` and the reason, for example `[encrypted QUONFIG_KEYSET_PROD/9c1e2f3a *****3fa9c, not readable here: keyset_missing]`. That is normal for a developer who writes production secrets but doesn't hold the production key.
 
-To print the decrypted value, add `--reveal`:
-
-```bash
-qfg get my.api.key --environment=production --reveal
-```
-
-With `--json`, a secret comes back as `{"redacted": true, "encrypted": true, "fingerprint": "...", "length": 51, "last4": "..."}` instead of the value (no `last4` for short values), unless you pass `--reveal`. A `--confidential` value that isn't encrypted is redacted the same way, with `"encrypted": false`. Configs that aren't secrets print exactly as before, and [`qfg run`](/docs/tools/qfg-run) still injects decrypted values into the child process's environment without printing them.
+To print the plaintext, a person holding the key adds `--reveal`. With `--json`, a secret comes back as an object with `redacted`, `encrypted`, `keyset`, `keyFingerprint`, `fingerprint` and, when readable, `length` and `last4`.
 
 ## Storing JSON in a secret
 
@@ -266,75 +224,66 @@ qfg create payments.provider.credentials --secret --value-stdin < ./credentials.
 ```
 
 ```typescript
-const credentials = JSON.parse(quonfig.get("payments.provider.credentials"));
+const credentials = JSON.parse(quonfig.getString("payments.provider.credentials"));
 ```
 
-`set-default --secret` on a config that was created as `json` (or any other non-string type) is refused with an error that says so. Create a new string secret for the value instead.
+`--secret` on a key that already exists as a `json` (or any other non-string) config is refused.
+
+## If a key or a secret leaks
+
+**Rotate the leaked credentials at their providers first.** Issue a new Stripe key, a new database password, and so on, then write the new values to Quonfig. Re-encrypting old values does not help: the workspace repo keeps every encrypted value in its git history, so anyone holding a leaked private key can still decrypt every past value on that key. Only changing the real credential makes the old one useless.
+
+If a **private key** leaked (an env var dump, a laptop, a CI log), anyone holding it can also read every value written to that key from now on. Write the new credentials to a new key:
+
+1. Create a new keyset, for example `qfg secret create-keyset QUONFIG_KEYSET_PROD_2`, and set its private key on every server that reads those secrets.
+2. Write each rotated credential to it with `qfg set-default <key> --environment=<env> --secret --keyset QUONFIG_KEYSET_PROD_2`, once per environment that uses the old keyset (and `--environment="[Default]"` if the default rules do). `set-default` writes an environment's fallback value; a secret with targeting rules also needs those rule values rewritten in its file under `secrets/`.
+3. When `qfg secret status` shows no values left on the old keyset, an admin removes it from `quonfig.json` (`qfg pull`, edit, `qfg push`) and you delete its env var. Quonfig refuses to remove a public key that values still use.
+
+If only a **secret value** leaked, rotate that credential at its provider and write the new value with `qfg set-default`. The keyset is fine.
+
+:::info Key rotation commands are not available yet
+`qfg secret add-key` and `qfg secret rotate`, which will add a new key to an existing keyset and re-encrypt its values to it in one commit, are not released yet. Until they are, use a new keyset as above. Planned key rotation doesn't protect git history either, so after a leak the provider-side rotation is always the step that matters.
+:::
+
+## What Quonfig can and cannot see
+
+Secrets are encrypted before they reach Quonfig, to public keys you publish in your workspace. Quonfig never holds a private key and cannot decrypt a stored secret.
+
+| Someone who has | Gets |
+|---|---|
+| A copy of your workspace repo | encrypted values, keyset names and public keys. Nothing readable. |
+| A Quonfig account in your organization | what their role allows on configs. They can write a secret, but not read one. |
+| Quonfig's servers | encrypted values only. They can't read a stored secret for any customer. |
+| One of your servers' environment | every value on the keysets that server holds, including past values in git history. Rotate the credentials at their providers. |
+
+One limit to know: the public keys in `quonfig.json` decide who can read what you write next. Someone who could replace a public key there (a workspace admin, or an attacker in control of Quonfig) would receive the secrets written after the swap. Your servers would then fail to decrypt those values, so it would not go unnoticed, but the new values would already be exposed. Changing `quonfig.json` needs a workspace admin, and `qfg secret status` shows the fingerprints of every public key, so you can check them against your own record.
 
 ## Using secrets with AI agents
 
 An agent's shell commands and their output usually end up in a transcript, a log, or a model's context. Treat everything an agent runs or prints as visible to others.
 
+- **An agent can write secrets without holding a key.** That is the point of public keys: give an agent write access through its role, never a `QUONFIG_KEYSET*` private key.
 - **Never put a secret in a command line.** `--value=sk_live_...` lands in the transcript the moment the agent writes it. Have the agent use `--value-from-env <VAR>` with a variable you set yourself, or `--value-stdin` fed from a file or password manager.
-- **Verify with the fingerprint.** `qfg get <key> --environment=<env>` shows the fingerprint, length and last 4, which is enough to confirm the write. An agent can also compare length and last 4 against the source variable without printing it: `[ "${#STRIPE_LIVE_KEY}" = 107 ] && [ "${STRIPE_LIVE_KEY: -4}" = a1b2 ] && echo match`. An agent should never pass `--reveal`.
-- **Don't read secret files.** An agent shouldn't `cat` a `.env` file or print the encryption key variables. `qfg create` and `qfg set-default` read the key from the environment themselves.
-- **Run, don't print.** To give a build step or migration a secret, use [`qfg run`](/docs/tools/qfg-run), which puts the value in the child process's environment without printing it.
+- **Verify with the fingerprint.** `qfg get <key> --environment=<env>` shows the keyset, key and fingerprint, which is enough to confirm a write landed. An agent should never pass `--reveal`.
+- **Don't read secret files.** An agent shouldn't `cat` a `.env` file or print `QUONFIG_KEYSET*` variables. To check a variable is set, use `[ -n "$QUONFIG_KEYSET_PROD" ] && echo set`.
+- **Run, don't print.** To give a build step or migration a secret, use [`qfg run`](/docs/tools/qfg-run).
 
 For a coding agent, the [Quonfig agent skill](/docs/tools/agent-skill) includes these rules.
 
+## Secrets in CI and tests
 
-## Full Example Diagram
+In datadir mode the SDK reads `secrets/` from your workspace checkout like any other directory (see [Testing with a datadir](/docs/explanations/concepts/testing#testing-with-a-datadir)). CI needs the private key only for the secrets its tests actually read: set `QUONFIG_KEYSET` (or whichever keyset those values use) in CI's environment. Without it, those reads fail and return your defaults; everything else works. Keep the production keyset out of CI unless a job really reads production secrets.
 
-```mermaid
-graph
-  subgraph Configs
-    subgraph StripeAPIKey
-      subgraph DevS[Development/Staging]
-        s[Value=ENCRYPTED_WITH_ABC...<br/>decryptWith=quonfig.secrets.encryption.key]
-      end
-      subgraph ProdS[Production]
-        s2[Value=ENCRYPTED_WITH_ZWX...<br/>decryptWith=quonfig.secrets.encryption.key]
-      end
-    end
-    subgraph pk[quonfig.secrets.encryption.key]
-      subgraph Dev[Development/Staging]
-        e[ProvidedBy=QUONFIG_SECRET_KEY_DEFAULT]
-      end
-      subgraph Production
-        p[ProvidedBy=QUONFIG_SECRET_KEY_PRODUCTION]
-      end
-    end
-  end
-  subgraph Development
-      subgraph .env.local
-        ev[QUONFIG_SECRET_KEY_DEFAULT=ABCDE12345]
-      end
-  end
-  subgraph Staging
-      sv[QUONFIG_SECRET_KEY_DEFAULT=ABCDE12345]
-  end
-  subgraph ProductionEnv[Production]
-    pv[QUONFIG_SECRET_KEY_PRODUCTION=ZWXY9876]
-  end
-  ev-->e
-  pv-->p
-  sv-->e
-  pk-->s
-  p-->s2
+## Moving from the old secrets format
+
+Before `qf1`, a secret was a config in `configs/` whose values named a key config with `decryptWith`, and keys were made with `qfg generate-new-hex-key`. The SDK versions above no longer read that format. `qfg secret migrate` moves those values into `secrets/`:
+
+```bash
+# Show what would change (writes nothing)
+qfg secret migrate --map QUONFIG_SECRET_KEY_DEFAULT=QUONFIG_KEYSET --map QUONFIG_SECRET_KEY_PRODUCTION=QUONFIG_KEYSET_PROD
+
+# Write it: one commit that only adds secrets/ files
+qfg secret migrate --map QUONFIG_SECRET_KEY_DEFAULT=QUONFIG_KEYSET --map QUONFIG_SECRET_KEY_PRODUCTION=QUONFIG_KEYSET_PROD --apply
 ```
 
-
-## How should I get the actual Secret keys passed around.
-
-In order to share the `QUONFIG_SECRET_KEY_DEFAULT` with developers, you can use a password manager such as 1Password or you can use one of the secure 1-time password sharing website like [1ty.me](https://1ty.me/) [onetimesecret](https://onetimesecret.com/) or [password.link](https://password.link/).
-
-This will be the only secret you ever need to share amongst your developers going forward.
-
-
-## How do secrets work in  CI?
-
-Because Quonfig secret management uses the regular dynamic configuration, you'll use the same techniques to run in continuous integration environments which may be offline. See [Testing with a datadir](/docs/explanations/concepts/testing#testing-with-a-datadir). The only thing you'll need to remember is to make `QUONFIG_SECRET_KEY_DEFAULT` available to processes in CI.
-
-:::tip Migrations and build steps
-For tools that read secrets from `process.env` *before* the SDK can initialize — `drizzle-kit migrate`, `next build`, `next-auth`'s `AUTH_SECRET`, and similar — use [`qfg run`](/docs/tools/qfg-run) to resolve Quonfig configs into env vars and exec the child process. Avoid hand-rolling a `with-quonfig-env.ts` wrapper script; `qfg run` handles the resolve, the env merge, and the binary auth/environment rule for you.
-:::
+Each `--map` names an old key's env var (which must be set in your shell) and the keyset its values move to; create the keysets first. The old copies stay in `configs/` until you run the same command with `--cleanup --apply`, after every service runs an SDK version from the table above. Run `qfg secret migrate --help` for the details.

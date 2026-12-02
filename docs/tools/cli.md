@@ -274,34 +274,21 @@ qfg verify ./my-config
 
 A pre-commit git hook is installed by `qfg init` to run this automatically.
 
-### generate-new-hex-key
+### secret
 
-**Secrets are being redesigned.** Read the [notice on the Secret Management page](/docs/explanations/features/secret-management) before using them.
+`qfg secret` manages the keysets that [secrets](/docs/explanations/features/secret-management) are encrypted to. Writing a secret is `qfg create --secret` or `qfg set-default --secret`; these commands set up and inspect the keys.
 
-`qfg generate-new-hex-key` generates a cryptographically secure hex key suitable for encrypting config values with the `--secret` flag.
-
-Example:
 ```bash
-qfg generate-new-hex-key
+qfg secret status                              # keysets, their keys, which private keys this shell holds, values per key
+qfg secret create-keyset QUONFIG_KEYSET_PROD   # admin: new key pair; public key to quonfig.json, private key printed once
+qfg secret migrate --map OLD_ENV_VAR=QUONFIG_KEYSET   # move old-format (decryptWith) secrets to secrets/; add --apply to write
 ```
 
-This outputs a 64-character hex key like:
-```
-a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456
-```
+- `status` writes nothing and never prints a key or a value.
+- `create-keyset` changes `quonfig.json`, so it needs a workspace admin. It prints the private key entry (`qf1-priv-...`) once, after the commit lands; store it in your password manager and set it as the env var named after the keyset on every server that reads those secrets.
+- `migrate` is a one-off for workspaces that still hold the old format. Without `--apply` it only shows the plan.
 
-Use this key when creating or updating configs with encryption:
-```bash
-# Create an encrypted config using the generated key (prompts for the value, masked)
-qfg create my.secret --secret --secret-key-name "my-encryption-key"
-```
-
-See [Secret Management](/docs/explanations/features/secret-management) for the full setup.
-
-**Use cases:**
-- Encrypting sensitive configuration values
-- Setting up encryption keys for different environments
-- Generating keys for config value protection
+Commands to add a key to an existing keyset and re-encrypt its values (`add-key`, `rotate`) are not released yet. See [If a key or a secret leaks](/docs/explanations/features/secret-management#if-a-key-or-a-secret-leaks) for what to do today.
 
 ### pull
 
@@ -899,7 +886,7 @@ qfg set-default my.flag.name --value=false --environment=production --replace-ta
 # ✔ Set production to `false` for everyone. Replaced 2 targeting rule(s); previous version 9f2c1ab.
 ```
 
-To set or rotate a secret, add `--secret` and pass the value with `--value-from-env <VAR>` or `--value-stdin` so it stays out of your shell history: `qfg set-default my.api.key --environment=production --secret --value-from-env STRIPE_LIVE_KEY --confirm`. Use `--environment="[Default]"` to write the default rules every environment without its own inherits. The output shows a redacted fingerprint, never the value, and `--json` returns `{redacted: true, fingerprint, length, last4?}` in place of `value`. Secrets are string-only, so `--secret` on a `json` or other non-string config is refused. See [Secret Management](/docs/explanations/features/secret-management).
+To set or change a secret, add `--secret` and pass the value with `--value-from-env <VAR>` or `--value-stdin` so it stays out of your shell history: `qfg set-default my.api.key --environment=production --secret --value-from-env STRIPE_LIVE_KEY --confirm`. The value keeps the keyset of the value it replaces; `--keyset QUONFIG_KEYSET_...` picks or changes it. Use `--environment="[Default]"` to write the default rules every environment without its own inherits. The output shows a redacted summary, never the value. Secrets are string-only, so `--secret` on a `json` or other non-string config is refused. See [Secret Management](/docs/explanations/features/secret-management).
 
 The deleted rules stay in git history — `previous version` names the commit to restore from. Under `--json` the same numbers come back as `previousCommitSha` + `replacedTargetingRuleCount`; a normal (surgical) write returns `keptTargetingRuleCount`. Both counts are **omitted when they are 0**, so a script should treat a missing field as "no targeting rules were involved", not as an error.
 
@@ -917,8 +904,6 @@ It follows the same rules as `set-default`: targeting rules above the fallback a
 ### create
 
 `qfg create NAME` creates a new flag or config in Quonfig. You can use this to create basic values, encrypted secrets, or values provided by ENV vars.
-
-**Secrets are being redesigned.** Read the [notice on the Secret Management page](/docs/explanations/features/secret-management) before using them.
 
 Supported types: `boolean-flag`, `boolean`, `string`, `double`, `int`, `string-list`, `json`, `duration`, `log_level`
 
@@ -940,6 +925,7 @@ qfg create my.duration --type duration --value="PT30S"
 
 # Encrypted values (secrets are always strings; prompts for the value, masked)
 qfg create my.secret --secret
+qfg create my.secret --secret --keyset QUONFIG_KEYSET_PROD # pick the keyset when the workspace has several
 qfg create my.secret --secret --value-from-env MY_SECRET   # read from a local env var
 qfg create my.secret --secret --value-stdin < ./secret.txt # read from stdin
 
@@ -961,7 +947,7 @@ qfg create log-level.my-app --type log_level --value=INFO
 - none of these — `qfg` prompts for the value (masked for secrets).
 
 **Encryption vs Confidential:**
-- `--secret`: Encrypts the value on your machine, requires the encryption key in your environment. Secrets are string-only, and `create --secret` does not ask for a type.
+- `--secret`: Encrypts the value on your machine to a keyset's public key from the workspace and stores it in `secrets/`. Writing needs no private key. Secrets are string-only, and `create --secret` does not ask for a type.
 - `--confidential`: Marks value as sensitive but doesn't encrypt (useful for display purposes)
 - `--secret` implies `--confidential`, so you don't need both
 - Neither `create` nor `set-default` prints a secret's value; they confirm with a redacted fingerprint. Details in [Secret Management](/docs/explanations/features/secret-management#checking-a-secret-without-revealing-it).
@@ -1032,10 +1018,10 @@ Example:
 qfg get aws.bucket --environment=production
 ```
 
-For a secret, `qfg get` prints a redacted form (fingerprint, length, and the last 4 characters for values of 12 or more characters) and a hint, instead of the plaintext. Add `--reveal` to print the decrypted value:
+For a secret, `qfg get` prints a redacted form (keyset and key, fingerprint, and, when your shell holds the private key, the length and the last 4 characters for values of 12 or more characters) and a hint, instead of the plaintext. Add `--reveal` to print the decrypted value, which needs the private key:
 
 ```bash
-qfg get my.api.key --environment=production            # [encrypted *****3fa9c, 51 chars, ends …a1b2] (stdout; the note is on stderr)
+qfg get my.api.key --environment=production            # [encrypted QUONFIG_KEYSET_PROD/9c1e2f3a *****3fa9c, 51 chars, ends …a1b2] (stdout; the note is on stderr)
 qfg get my.api.key --environment=production --reveal   # the plaintext
 ```
 
@@ -1230,4 +1216,5 @@ echo $QUONFIG_DOMAIN $QUONFIG_API_BASE_URL_OVERRIDE
 - `QUONFIG_API_BASE_URL_OVERRIDE` - Full API base URL; wins over `QUONFIG_DOMAIN`
 - `QUONFIG_DIR` - Default local directory for `pull`, `push`, `generate` and `serve` (avoids repeating `--dir`)
 - `QUONFIG_ENVIRONMENT` - Read **only** by the two commands that run as a service: `qfg serve` (flag, then the variable, then `development`) and `qfg run`. Every operator command that reads or writes a workspace (`get`, `set-default`, `set-rollout`, `override`, `log-level`, ...) ignores it and takes `--environment` (or `--env` for `override`) explicitly. The rule: the variable tells a service what it _is_; the flag tells the CLI what to _aim at_. An ambient variable must never choose where a write lands.
+- `QUONFIG_KEYSET`, `QUONFIG_KEYSET_<NAME>` - Private keys of a secrets keyset. Read only to decrypt a secret (`qfg get`, `qfg run`) and by `qfg secret status`; never needed to write one. See [Secret Management](/docs/explanations/features/secret-management).
 - `NO_COLOR` - Disable colored output

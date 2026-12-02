@@ -259,6 +259,16 @@ Otherwise `ok` is `false` and we fall back to `10`.
 
 </details>
 
+### Secrets
+
+A [secret](/docs/explanations/features/secret-management) is read like any string config, and the SDK returns the decrypted value:
+
+```go
+dsn, ok, err := client.GetStringValue("database.password", nil)
+```
+
+Reading secrets needs `github.com/quonfig/sdk-go/v2` **2.2.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails, with an error that matches `errors.Is(err, quonfig.ErrUnableToDecrypt)` and names the keyset and fingerprint it needed. Startup and every other config are unaffected. Keysets, writing secrets and what to do on a leak are on the [Secret Management](/docs/explanations/features/secret-management) page.
+
 ## Developer overrides (`qfg override`)
 
 The [`qfg override`](/docs/tools/cli#override) CLI flips a flag for *your* developer machine without affecting anyone else. It does this by writing a top-priority rule on the flag keyed on the property `quonfig-user.email`. The SDK injects that property automatically whenever the `qfg login` token file is present, so the rule is dead code in production by construction (a server that never ran `qfg login` has no `quonfig-user.email` on its eval context, and the rule cannot fire).
