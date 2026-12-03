@@ -521,9 +521,9 @@ and `@quonfig/react`.
 
 ### Secrets
 
-**Secrets are being redesigned.** Read the [notice on the Secret Management page](/docs/explanations/features/secret-management) before using them.
+A [secret](/docs/explanations/features/secret-management) is read like any string config: `quonfig.getString("payments.stripe.key")` returns the **decrypted** string. Reading secrets needs `@quonfig/node` **2.3.0 or newer**; an older release returns the encrypted `qf1:...` text as the value.
 
-A [secret](/docs/explanations/features/secret-management) is read like any string config: `quonfig.get("payments.stripe.key")` (or `getString`) returns the **decrypted** string. The SDK decrypts it in your process using the encryption key, so the env var that `quonfig.secrets.encryption.key` is provided by (for example `QUONFIG_SECRET_KEY_DEFAULT`) must be set in the app's environment. If it isn't, a read that passes a default returns the default and logs one WARN per key; a read with no default throws (under the default `onNoDefault: "error"`). Secrets are always strings, so a JSON secret needs a parse:
+The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails: a read that passes a default returns the default, and a read with no default throws a `QuonfigDecryptionError` (under the default `onNoDefault: "error"`) whose `code` names the problem, such as `keyset_missing` or `key_not_held`. Startup and every other config are unaffected. Secrets are always strings, so a JSON secret needs a parse:
 
 ```typescript
 const stripeKey = quonfig.getString("payments.stripe.key");

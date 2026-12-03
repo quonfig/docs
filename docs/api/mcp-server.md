@@ -39,7 +39,7 @@ Twenty-two tools: sixteen reads and six writes.
 | `get_flag` | One flag in full: default rules, per-environment targeting rules, rollouts, variants. |
 | `get_flag_history` | The git commits that changed a flag, newest first. |
 | `list_configs` | List the workspace's configs, with when each last changed. Optionally paginated. |
-| `get_config` | One config in full. Encrypted values come back as stored ciphertext. |
+| `get_config` | One config in full. A [secret](/docs/explanations/features/secret-management) comes back as its stored `qf1:` ciphertext. |
 | `get_config_history` | The git commits that changed a config. |
 | `list_log_levels` | One row per service: the fallback level and the per-logger overrides in each scope. |
 | `list_segments` | List the workspace's segments and how many membership rules each has. |
@@ -284,7 +284,9 @@ service has no document yet, the first write creates one (`created: true`).
 
 **Add — `create_flag` and `create_config`.** They only ever add a document.
 A flag is created off in every environment; a config is created serving one
-default value, plain (never encrypted) and at the standard access tier. A key
+default value, plain (never encrypted) and at the standard access tier.
+No MCP tool writes a secret: a write to a key a secret holds is refused, and
+a person with a shell uses `qfg set-default --secret` instead. A key
 that's already taken is refused with `ALREADY_EXISTS` and a `collidingType`
 saying what holds it — keys are pooled case-insensitively across flags,
 configs, segments and log levels. The tool descriptions are emphatic that an

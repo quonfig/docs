@@ -122,6 +122,18 @@ locally. Every management command from the CLI — `qfg list`, `qfg push`,
 `qfg set-default`, `qfg override` — rides on it. Use `qfg login` at your desk;
 use an API key in automation.
 
+### Secrets keysets — not a credential for Quonfig
+
+If you use [secrets](/docs/explanations/features/secret-management), your
+servers also hold a **keyset private key** (`qf1-priv-…`) in an env var
+named after the keyset (`QUONFIG_KEYSET`, `QUONFIG_KEYSET_PROD`). It isn't
+a Quonfig credential: it authenticates to nothing, and Quonfig never sees
+it. The SDK uses it to decrypt secrets in your process. Writing a secret
+needs only a Quonfig credential above plus the public key the CLI reads
+from your workspace, so give the private key only to the runtimes that read
+secrets. Details on the
+[Secret Management](/docs/explanations/features/secret-management) page.
+
 ## Local dev: one shared SDK key + your own `qfg login`
 
 The intended setup is simpler than you might expect. Your team shares **one
@@ -156,5 +168,7 @@ Don't:
 - **Don't use an API key (`qf_uk_…` or `qf_sa_…`) to read flags from your app** — it doesn't
   authenticate to the delivery API. Use an SDK key.
 - **Don't use an SDK key to manage config** — it can't reach the control plane.
+- **Don't hand a keyset private key (`qf1-priv-…`) to anyone or anything that
+  only writes secrets** — writing needs no private key.
 - **Don't commit real keys.** SDK keys are shown once at creation; rotate freely
   by making new ones.

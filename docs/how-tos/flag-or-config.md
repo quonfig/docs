@@ -68,7 +68,7 @@ flag, whatever its type.
 |---|---|---|
 | **Expected lifetime** | Ephemeral. It exists to ship something, then it goes away. | Permanent. It's part of how the system runs. |
 | **Frontend SDKs** | Always sent to frontend SDKs. | Not sent to frontend SDKs unless you tick **Send to frontend SDKs** on that config. |
-| **Secrets and env vars** | No | Can be [provided by an environment variable or encrypted](/docs/explanations/features/secret-management), so the value can stay confidential. |
+| **Secrets and env vars** | No | Can be provided by an environment variable. A [secret](/docs/explanations/features/secret-management) is a config-like item whose values are encrypted. |
 | **Lifecycle status** | Pre-rollout, Rollout, Live, Ready for cleanup | None. A config that never changes is fine. |
 | **Cleanup** | Marked ready for cleanup, then removed through a PR. | Deleted once no code reads it. |
 
@@ -84,14 +84,21 @@ address, a list of supported locales, or a banner message. For those, tick
 **Send to frontend SDKs** on that config. See
 [How Frontend SDKs Work](/docs/explanations/concepts/frontend-sdks).
 
-### Confidential configs
+### Flag, config, or secret
 
-A config can be "provided by" an environment variable. Quonfig then stores
-only a pointer that says "read my value from `STRIPE_SECRET_KEY`", and never
-sees the value. A config can also be encrypted. Both let you put secrets
-under the same rules and environments as everything else, without Quonfig
-holding the plaintext. Flags don't need this, and it would be a strange
-thing to roll out. See [Secret Management](/docs/explanations/features/secret-management).
+A **secret** is the third kind of item: a string config whose values are
+encrypted on your machine before they reach Quonfig, and decrypted by your
+backend SDK with a private key only your servers hold. It has the same
+rules and environments as a config, lives in its own `secrets/` directory,
+and is never sent to frontend SDKs. Use it for API keys, passwords and
+signing keys. See [Secret Management](/docs/explanations/features/secret-management).
+
+A config can also be "provided by" an environment variable. Quonfig then
+stores only a pointer that says "read my value from `STRIPE_SECRET_KEY`",
+and never sees the value. That suits a value that already lives in your
+host's secret settings.
+
+Flags are never secret, and it would be a strange thing to roll out.
 
 ## How to decide
 
@@ -101,8 +108,8 @@ Ask yourself: **should this exist in a year?**
   checkout flow, a migration to a new payment provider, a beta for one
   customer, or an A/B test.
 - **Yes, it's how the system runs.** It's a config. That covers timeouts,
-  rate limits, retry policies, plan limits, a list of allowed domains, or an
-  encryption key.
+  rate limits, retry policies, plan limits, or a list of allowed domains.
+  If it's a credential, make it a secret.
 - **You don't know yet.** Start with a flag. If it turns out to be
   permanent, convert it (see below). Defaulting to a flag means anything
   temporary still ends up in the cleanup flow.
@@ -114,8 +121,8 @@ them quickly:
   the queue backs up" is meant to stay forever. Make it a config.
 - **Tuning values.** Timeouts, batch sizes and concurrency limits change
   from time to time but never go away.
-- **Anything secret.** Only configs can be provided by an env var or
-  encrypted.
+- **Anything secret.** Make it a [secret](/docs/explanations/features/secret-management),
+  or a config provided by an env var.
 - **Per-customer entitlements.** "Acme gets 50 seats" is business data with
   a permanent home, not a launch.
 

@@ -148,11 +148,10 @@ Two things to know about the values you'll see:
   `double`, `json`, `string_list`, `duration`, `log_level`), not closed
   enums — Quonfig may add values over time, and generated clients should
   tolerate unknown ones.
-- **Encrypted values stay encrypted.** For secrets, `value` is the stored
-  ciphertext and `decryptWith` names the config holding the decryption key.
-  Decryption happens in your runtime — Quonfig servers never decrypt.
-
-**Secrets are being redesigned.** Read the [notice on the Secret Management page](/docs/explanations/features/secret-management) before using them.
+- **Secrets stay encrypted.** The config endpoints list secrets too, one
+  entry per key. A secret's `value` is the stored `qf1:...` ciphertext.
+  Decryption happens in your runtime with your private key — Quonfig servers
+  can't decrypt. See [Secret Management](/docs/explanations/features/secret-management).
 
 ### When something last changed
 
@@ -687,12 +686,10 @@ Two config-specific points:
   the value is checked against that schema, and a violation is a `400` with
   `details.code: "SCHEMA_VIOLATION"`, naming the `schemaKey` and listing the
   `violations`.
-- **Secrets are configs too.** There is no special case for encrypted
-  configs: a secret is a config whose stored value is ciphertext, and the
-  access tier governs who can write it. This endpoint writes exactly the
-  value you send, so it is the wrong tool for rotating a secret — use
-  `qfg set-default --secret`, which encrypts locally before it writes. See
-  [Secret Management](/docs/explanations/features/secret-management).
+- **Secrets can't be written here.** A write to a key a secret holds is a
+  `400` with `details.code: "SECRET_NOT_WRITABLE"`, and nothing is written.
+  Use `qfg set-default --secret`, which encrypts on your machine before it
+  writes. See [Secret Management](/docs/explanations/features/secret-management).
 
 ## Creating a flag or config
 
@@ -828,9 +825,10 @@ Three properties make this different from `GET /v1/flags/{key}`:
 - **Never validated.** Reads aren't checked against the current schema, so
   a version written long ago still reads even when it would no longer pass
   validation today. Seeing history is the point.
-- **Nothing is resolved.** An encrypted value is the stored ciphertext with
-  its `decryptWith` key name; an `ENV_VAR` value is the stored `source` and
-  `lookup` pair. Quonfig servers never decrypt and never read an
+- **Nothing is resolved.** A secret (the config document endpoints read a
+  key's file in `secrets/` when a secret holds it) comes back as its stored
+  `qf1:...` ciphertext; an `ENV_VAR` value is the stored `source` and
+  `lookup` pair. The PUT writes configs only and refuses a secret document. Quonfig servers never decrypt and never read an
   environment variable on your behalf — that happens in your runtime.
 
 `commitSha` is the version handle: pass it straight back as the PUT's
