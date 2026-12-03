@@ -1,18 +1,71 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
 
-const githubTheme = require("prism-react-renderer/themes/github");
-const draculaTheme = require("prism-react-renderer/themes/dracula");
-
-// Prism themes keep their token colours but sit on the brand code wells:
-// haze (#ECEDFA) in light, night-700 (#1D196B) in dark. See src/css/brand.css.
+// One syntax theme for both modes: code blocks are dark in light mode too.
+// The body is navy (#040035) in light mode and night-800 (#100C50) in dark
+// mode; the header strip with the exhaust stripes and language label is drawn
+// in src/css/custom.css. Every token colour keeps at least 4.5:1 on both.
+const codeTokenStyles = [
+  {
+    types: ["comment", "prolog", "doctype", "cdata", "shebang"],
+    style: { color: "#8E99F0", fontStyle: "italic" },
+  },
+  // Keywords and shell commands: yellow, bold.
+  {
+    types: ["keyword", "important", "atrule", "rule"],
+    style: { color: "#F8D254", fontWeight: "bold" },
+  },
+  {
+    languages: ["bash", "shell", "sh", "zsh", "console"],
+    types: ["function", "builtin"],
+    style: { color: "#F8D254", fontWeight: "bold" },
+  },
+  // Functions, builtins, tags and selectors: yellow.
+  {
+    types: ["function", "function-name", "builtin", "tag", "selector", "macro", "directive"],
+    style: { color: "#F8D254" },
+  },
+  // Flags, parameters, property keys, attribute names, types: lavender.
+  {
+    types: [
+      "parameter",
+      "property",
+      "attr-name",
+      "key",
+      "variable",
+      "assign-left",
+      "class-name",
+      "annotation",
+      "decorator",
+      "namespace",
+      "label",
+    ],
+    style: { color: "#A9B2F5" },
+  },
+  // Strings and values: mint.
+  {
+    types: ["string", "char", "attr-value", "template-string", "url", "regex", "inserted", "environment"],
+    style: { color: "#BFF3E6" },
+  },
+  // Literals: coral.
+  {
+    types: ["boolean", "number", "null", "nil", "constant", "symbol", "entity", "deleted", "unit"],
+    style: { color: "#ED6F78" },
+  },
+  {
+    types: ["punctuation", "operator", "interpolation-punctuation", "template-punctuation"],
+    style: { color: "#B4B6DC" },
+  },
+  { types: ["bold"], style: { fontWeight: "bold" } },
+  { types: ["italic"], style: { fontStyle: "italic" } },
+];
 const lightCodeTheme = {
-  ...githubTheme,
-  plain: { ...githubTheme.plain, color: "#040035", backgroundColor: "#ECEDFA" },
+  plain: { color: "#F1F2FD", backgroundColor: "#040035" },
+  styles: codeTokenStyles,
 };
 const darkCodeTheme = {
-  ...draculaTheme,
-  plain: { ...draculaTheme.plain, color: "#F1F2FD", backgroundColor: "#1D196B" },
+  plain: { color: "#F1F2FD", backgroundColor: "#100C50" },
+  styles: codeTokenStyles,
 };
 
 /** @type {import('@docusaurus/types').Config} */
@@ -280,7 +333,9 @@ const config = {
       prism: {
         theme: lightCodeTheme,
         darkTheme: darkCodeTheme,
-        additionalLanguages: ["java", "ruby", "python"],
+        // bash and csharp are not in Docusaurus's default Prism bundle; without
+        // them shell and .NET blocks render as untokenized plain text.
+        additionalLanguages: ["java", "ruby", "python", "bash", "csharp"],
       },
       algolia: {
         // The application ID provided by Algolia

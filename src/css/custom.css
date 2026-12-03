@@ -35,16 +35,34 @@
   --ifm-h1-font-size: 2rem;
   --ifm-code-font-size: 90%;
 
-  /* Grounds and text (light): cream page, white raised surfaces, navy text */
-  --ifm-background-color: var(--brand-ground);
+  /*
+   * Grounds and text (light). Docs-only: the page sits on a quieter paper
+   * (#fbfaf6) than the brand cream, with matching hairlines, so white cards
+   * and dark code blocks don't fight a yellow ground. Navy text throughout.
+   */
+  --docs-ground: #fbfaf6;
+  --docs-rule: #ebe8dc;
+  --docs-card-border: #e6e2d3;
+  --ifm-background-color: var(--docs-ground);
   --ifm-background-surface-color: var(--brand-ground-raised);
+  --ifm-card-background-color: var(--brand-white);
   --ifm-color-content: var(--brand-text);
   --ifm-font-color-base: var(--brand-text);
   --ifm-color-content-secondary: var(--brand-text-muted);
-  --ifm-toc-border-color: var(--brand-border-cream);
-  --ifm-hr-background-color: var(--brand-border-cream);
-  --ifm-table-border-color: var(--brand-border-cream);
-  --ifm-code-background: var(--brand-ground-sunken);
+  --ifm-toc-border-color: var(--docs-rule);
+  --ifm-hr-background-color: var(--docs-rule);
+  --ifm-table-border-color: var(--docs-rule);
+  --ifm-menu-color-background-active: #f1eee3;
+
+  /* Inline code: a cool haze chip with navy text, no outline. */
+  --ifm-code-background: #eef0fb;
+  --docs-inline-code-color: var(--brand-navy);
+  --ifm-code-border-radius: 5px;
+
+  /* Code blocks: dark in both modes (body colour comes from the prism theme). */
+  --docs-code-head: var(--brand-night-800);
+  --docs-code-border: none;
+  --docs-code-label: #b4b6dc;
 
   /* Indigo ramp. Links use --ifm-link-color (indigo-deep, 7:1 on cream). */
   --ifm-color-primary: #4352d1;
@@ -62,15 +80,20 @@
   --ifm-navbar-link-hover-color: var(--brand-yellow);
   --ifm-navbar-shadow: none;
 
-  --docusaurus-highlighted-code-line-bg: rgba(67, 82, 209, 0.12);
+  /* Highlighted lines sit on the dark code body in both modes. */
+  --docusaurus-highlighted-code-line-bg: rgba(169, 178, 245, 0.18);
 }
 
 /*
  * Dark mode: the night scale from the *-Dark app boards. Navy page, night-800
- * raised surfaces, night-700 code wells, and a light indigo accent that keeps
- * 9:1 contrast on navy. (The html prefix out-ranks Infima's own dark block.)
+ * raised surfaces and code blocks, night-700 inline code, and a light indigo
+ * accent that keeps 9:1 contrast on navy. (The html prefix out-ranks Infima's
+ * own dark block.)
  */
 html[data-theme="dark"] {
+  --docs-ground: var(--brand-ground);
+  --docs-rule: var(--brand-border);
+  --docs-card-border: var(--brand-border);
   --ifm-background-color: var(--brand-ground);
   --ifm-background-surface-color: var(--brand-ground-raised);
   --ifm-color-content: var(--brand-text);
@@ -78,8 +101,11 @@ html[data-theme="dark"] {
   --ifm-color-content-secondary: var(--brand-text-muted);
   --ifm-toc-border-color: var(--brand-border);
   --ifm-hr-background-color: var(--brand-border);
-  --ifm-table-border-color: var(--brand-border-strong);
-  --ifm-code-background: var(--brand-ground-sunken);
+  --ifm-table-border-color: var(--brand-border);
+  --ifm-code-background: var(--brand-night-700);
+  --docs-inline-code-color: #f1f2fd;
+  --docs-code-head: var(--brand-night-700);
+  --docs-code-border: 1px solid var(--brand-night-600);
   --ifm-card-background-color: var(--brand-ground-raised);
   --ifm-dropdown-background-color: var(--brand-ground-raised);
 
@@ -146,14 +172,221 @@ kbd {
   font-variant-ligatures: none;
 }
 
-/* Code blocks: a hairline so the haze/night well reads against the page. */
-.theme-code-block {
-  border: 1px solid var(--brand-border-accent);
+/* Inline code: no outline; inside a link it keeps the link colour. */
+:not(pre) > code {
+  border: none;
+  border-radius: var(--ifm-code-border-radius);
+  padding: 0.1em 0.35em;
+  color: var(--docs-inline-code-color);
+}
+a :not(pre) > code,
+a > code {
+  color: inherit;
+}
+
+/*
+ * Code blocks: a dark body (from the prism theme) under a 40px header strip
+ * that carries the three exhaust stripes and a language label. All CSS: the
+ * strip is the container's ::before (label text keyed on the language-* class
+ * Docusaurus puts on the container), the stripes are its ::after (one bar plus
+ * two box-shadow copies). A block with title="..." styles its title row as the
+ * strip instead, and the copy / word-wrap buttons move up into the strip.
+ * (The html prefix out-ranks the container's own module CSS.)
+ */
+html .theme-code-block {
+  --docs-code-strip: 40px;
+  position: relative;
+  overflow: hidden;
+  border: var(--docs-code-border);
+  border-radius: 12px;
   box-shadow: none;
 }
 
-html[data-theme="dark"] .theme-code-block {
-  border-color: var(--brand-border);
+.theme-code-block::before,
+.theme-code-block > div:first-child:not(:last-child) {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--docs-code-strip);
+  /* 22px inset, three 14px stripes with 5px gaps, then a 12px gap. */
+  padding: 0 5.5rem 0 calc(22px + 52px + 12px);
+  background: var(--docs-code-head);
+  border: none;
+  color: var(--docs-code-label);
+  font-family: var(--brand-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-code-block::before {
+  content: "Code";
+}
+
+.theme-code-block::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--docs-code-strip) / 2 - 2px);
+  left: 22px;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: #6672da;
+  box-shadow:
+    19px 0 0 #ed6f78,
+    38px 0 0 #f8d254;
+  pointer-events: none;
+}
+
+/* A titled block: its title row is the strip, so drop the generated one. */
+.theme-code-block:has(> div:first-child:not(:last-child))::before {
+  content: none;
+}
+
+.theme-code-block[class*="language-"] > div:last-child pre {
+  border-radius: 0;
+}
+
+/* Language labels. Shell blocks read as a terminal; no $ prompt is added. */
+.theme-code-block.language-bash::before,
+.theme-code-block.language-shell::before,
+.theme-code-block.language-sh::before,
+.theme-code-block.language-zsh::before,
+.theme-code-block.language-console::before {
+  content: "Terminal";
+}
+.theme-code-block.language-text::before {
+  content: "Text";
+}
+.theme-code-block.language-json::before {
+  content: "JSON";
+}
+.theme-code-block.language-java::before {
+  content: "Java";
+}
+.theme-code-block.language-kotlin::before {
+  content: "Kotlin";
+}
+.theme-code-block.language-groovy::before {
+  content: "Groovy";
+}
+.theme-code-block.language-ruby::before {
+  content: "Ruby";
+}
+.theme-code-block.language-erb::before {
+  content: "ERB";
+}
+.theme-code-block.language-python::before {
+  content: "Python";
+}
+.theme-code-block.language-go::before {
+  content: "Go";
+}
+.theme-code-block.language-csharp::before {
+  content: "C#";
+}
+.theme-code-block.language-swift::before {
+  content: "Swift";
+}
+.theme-code-block.language-typescript::before,
+.theme-code-block.language-ts::before {
+  content: "TypeScript";
+}
+.theme-code-block.language-tsx::before {
+  content: "TSX";
+}
+.theme-code-block.language-javascript::before,
+.theme-code-block.language-js::before {
+  content: "JavaScript";
+}
+.theme-code-block.language-jsx::before {
+  content: "JSX";
+}
+.theme-code-block.language-html::before {
+  content: "HTML";
+}
+.theme-code-block.language-xml::before {
+  content: "XML";
+}
+.theme-code-block.language-yaml::before,
+.theme-code-block.language-yml::before {
+  content: "YAML";
+}
+.theme-code-block.language-toml::before {
+  content: "TOML";
+}
+.theme-code-block.language-dockerfile::before {
+  content: "Dockerfile";
+}
+.theme-code-block.language-paket::before {
+  content: "Paket";
+}
+.theme-code-block.language-sql::before {
+  content: "SQL";
+}
+.theme-code-block.language-diff::before {
+  content: "Diff";
+}
+
+/* Copy and word-wrap buttons: in the header strip, legible on the dark ground. */
+.theme-code-block [class*="buttonGroup"] {
+  top: calc(-1 * var(--docs-code-strip) + 4px);
+  right: 8px;
+}
+.theme-code-block [class*="buttonGroup"] button {
+  background: transparent;
+  border-color: rgba(180, 182, 220, 0.35);
+  color: var(--docs-code-label);
+}
+/* Docusaurus shows them at 0.4 while the block is hovered; too faint on navy. */
+html .theme-code-block:hover [class*="buttonGroup"] button {
+  opacity: 0.8;
+}
+.theme-code-block [class*="buttonGroup"] button:hover,
+.theme-code-block [class*="buttonGroup"] button:focus-visible {
+  background: rgba(241, 242, 253, 0.1);
+  border-color: rgba(241, 242, 253, 0.6);
+  color: #f1f2fd;
+}
+
+/*
+ * Cards (doc cards, pagination): white on paper, one hairline, no shadow.
+ * The html prefix out-ranks the doc card's own module CSS; hover keeps its
+ * primary-colour border.
+ */
+html .card,
+html .pagination-nav__link {
+  background-color: var(--ifm-card-background-color);
+  border: 1px solid var(--docs-card-border);
+  box-shadow: none;
+}
+html .card:hover,
+html .pagination-nav__link:hover {
+  border-color: var(--ifm-color-primary);
+  box-shadow: none;
+}
+
+/* Tables: no zebra, no vertical rules, one hairline under each row. */
+.markdown table {
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-head-background: transparent;
+}
+.markdown table thead tr,
+.markdown table tr {
+  border: none;
+  border-bottom: 1px solid var(--docs-rule);
+}
+.markdown table th,
+.markdown table td {
+  border: none;
+}
+.markdown table th {
+  font-weight: 700;
+  text-align: left;
 }
 
 @media (min-width: 768px) {
