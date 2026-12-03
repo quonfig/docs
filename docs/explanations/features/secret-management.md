@@ -46,8 +46,8 @@ That is the format version (`qf1`), the keyset, the fingerprint of the public ke
 {
   "secrets": {
     "keysets": {
-      "QUONFIG_KEYSET": { "publicKeys": ["qf1-pub-KOHi3-DVoS1EBQRRMx1U4xfLVYc5PV-w-Ef61q7ZKyc"] },
-      "QUONFIG_KEYSET_PROD": { "publicKeys": ["qf1-pub-rkDDmoo6EO01u3sOAko8pOL0WfHv7PdplmDYJ2GXnw8"] }
+      "QUONFIG_KEYSET": { "publicKeys": ["qf1-pub-..."] },
+      "QUONFIG_KEYSET_PROD": { "publicKeys": ["qf1-pub-..."] }
     }
   }
 }
