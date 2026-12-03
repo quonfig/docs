@@ -175,7 +175,7 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       // Social card for link previews (og:image / twitter:image).
-      image: "img/brand/badge-1024.png",
+      image: "img/social-card.png",
       navbar: {
         title: "",
         logo: {
