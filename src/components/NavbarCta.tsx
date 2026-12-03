@@ -17,7 +17,7 @@ const NavbarCta = () => {
       return (
         <Link
           className="navbar__link navbar-cta"
-          href="https://app.launch.quonfig.com"
+          href="https://app.quonfig.com/"
         >
           Dashboard
         </Link>
@@ -28,7 +28,7 @@ const NavbarCta = () => {
   return (
     <Link
       className="navbar__link navbar-cta"
-      href="https://aunch.quonfig.com/"
+      href="https://app.quonfig.com/signup"
     >
       Create Account
     </Link>
