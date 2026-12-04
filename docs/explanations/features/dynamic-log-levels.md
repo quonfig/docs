@@ -101,4 +101,37 @@ see [Rules and Segmentation](./rules-and-segmentation.md).
 You can also edit the config's JSON in your workspace repo. Log levels live in the `log-levels/`
 directory, one file per key.
 
+## Sampling with a percent rollout
+
+A rule can return a percent rollout across levels, which is how you sample noisy logs. To keep half
+of the request lines for one route, add a rule that matches the route and returns 50% `INFO` and 50%
+`WARN`: a line logged at `INFO` is emitted when the rule answers `INFO` and dropped when it answers
+`WARN`.
+
+In the Quonfig app, open the log level, click **Edit**, and pick **Percent Rollout** in the rule's
+level dropdown. A new rollout starts with two levels at 50/50; use **Add level...** for more.
+
+A log-level rollout is random by default: each evaluation makes a fresh pick, so the split holds
+even when the logging code sends no user. To keep one user or request on the same level, type a
+context property in **Sticky property** (for example `user.key`). Only name a property your code
+sends. If the context lacks it, every evaluation lands in the same bucket and you get one level.
+
+In the JSON, the rule's value looks like this. Weights are out of 100000, and a rollout without
+`hashByPropertyName` is random:
+
+```json
+{
+  "type": "weighted_values",
+  "value": {
+    "weightedValues": [
+      { "weight": 50000, "value": { "type": "log_level", "value": "INFO" } },
+      { "weight": 50000, "value": { "type": "log_level", "value": "WARN" } }
+    ]
+  }
+}
+```
+
+Leave the document's `variants` empty. The six levels are built in, and a non-empty `variants` list
+limits the log level to the levels in it. `qfg verify` accepts a log-level rollout from `qfg` 0.15.1.
+
 See the [CLI reference](../../tools/cli.md#log-level) for every `qfg log-level` option.
