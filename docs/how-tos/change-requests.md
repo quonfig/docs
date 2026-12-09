@@ -8,8 +8,9 @@ description: Propose a flag or config change from the app, the CLI or an agent. 
 <span className="beta-tag">Beta</span>
 
 A **change request** lets you propose a flag or config change without making it
-live. Someone who could make the same change directly reviews it and merges it.
-Only then does it reach your SDKs.
+live. Someone whose role could make the same change directly reviews it and
+merges it. Only then does it reach your SDKs. [Who can merge](#who-can-merge)
+spells out which roles that is.
 
 Use it when:
 
@@ -40,6 +41,8 @@ There are four ways to open one. Use the first that fits:
    reason. Under the fields, the dialog shows the change as the reviewer will
    see it.
 4. Choose **Propose change**.
+
+![The Propose change dialog: a Title field pre-filled with "Roll out the new checkout to half of production", a Description with the reason, and under them the redline the reviewer will see. In production, the catch-all rule changes from false to a 50% rollout on the new checkout flow](/img/docs/how-tos/change-request-propose.png)
 
 The app opens the new change request. Nothing is live yet. The page says who can
 merge it. If you cannot merge it yourself, use **Copy link** and send the link
@@ -255,6 +258,8 @@ app. The page shows what merging would change now, file by file, in plain words,
 with a **Raw diff** tab for the JSON. Below the changes are the
 **Merge and go live** button and the **Close without merging** button.
 
+![The review page for change request #69, "Roll out the new checkout to half of production": status Ready to merge, the proposer and their reason, the production rule change marked protected, and the Merge and go live button under "You can merge this."](/img/docs/how-tos/change-request-merge.png)
+
 - The change goes live as soon as you merge. If the request touches a protected
   environment, the app asks you to confirm first.
 - If you cannot merge, the page says why and shows **Copy link** in place of
@@ -264,13 +269,37 @@ with a **Raw diff** tab for the JSON. Below the changes are the
 All the change requests of a workspace are listed under **Change Requests** in
 the sidebar.
 
-## 4. Who can merge
+## 4. Who can merge {#who-can-merge}
 
-A change request can be merged by anyone whose role could make the same change
-directly. Quonfig checks each changed file against `main` as it is at merge
-time: the merger's current permissions and the current protection of each
-environment. Your existing roles are the policy; there is no separate approval
-setting.
+**Anyone can propose. Only someone whose role could make the same change
+directly can merge.** There is no separate approval setting: the roles in
+[Authorization](../explanations/features/authorization.md) are the policy. A
+change request lets a person without that role ask; it never lets them skip
+it.
+
+Whether a role can make a change depends on two things, as the
+[authorization matrix](../explanations/features/authorization.md#the-matrix)
+shows: the flag's or config's **access level**, and whether the edit lands in a
+**protected environment**. With production marked protected and the built-in
+roles:
+
+| The change request changes | Who can merge it |
+|---|---|
+| A `support` config, any environment | Support, Engineer, Protected Engineer |
+| A `standard` flag or config, any environment | Engineer, Protected Engineer |
+| A `protected-env` flag in staging or development | Engineer, Protected Engineer |
+| A `protected-env` flag in production | Protected Engineer |
+| A `protected-all-envs` config, any environment | Protected Engineer |
+| A segment, a schema, or a new or deleted item | The roles that can write it directly; see [Authorization](../explanations/features/authorization.md) |
+
+Member (read-only) and Admin grant no config editing, so they can propose but
+not merge. A request that changes several files needs a merger who can change
+**every** one of them.
+
+Quonfig checks each changed file against `main` as it is at merge time: the
+merger's current roles and the current protection of each environment. A
+request that was mergeable when it was opened can become unmergeable if roles
+or protection change in the meantime.
 
 The proposer can merge their own change request if their role allows the
 change. The merge is then recorded as self-merged.
@@ -278,6 +307,11 @@ change. The merge is then recorded as self-merged.
 `qfg cr show` tells you whether you can merge. When you cannot, it names the
 permission and file, for example
 `You can merge: no (Requires: <permission> on <file>)`.
+
+The review page says the same, and offers **Copy link** in place of the merge
+button so you can send the request to someone who can merge it:
+
+![The merge panel of a change request that turns a flag on in protected production, seen by an Engineer: "You can't merge this." with the reason "Your role can't edit flags in production. Anyone who can, can merge this. needs config.edit.protected", and the Copy link and Close without merging buttons](/img/docs/how-tos/change-request-cannot-merge.png)
 
 ## 5. Merge it
 

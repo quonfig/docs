@@ -48,6 +48,8 @@ Three roles grant config editing. Each one is a row of the matrix below:
 
 Everyone also holds **Member**, the read-only floor: view workspaces, configs, and history. Roles are assigned at the organization scope and apply uniformly to every workspace in the org, and they combine — an Engineering Manager might hold Engineer plus [Admin](#members-and-admins), a senior IC Protected Engineer alone.
 
+When your role can't make an edit, you can still [propose it as a change request](../../how-tos/change-requests.md). The same matrix decides who can merge it: anyone whose role could make that edit directly. See [Who can merge](../../how-tos/change-requests.md#who-can-merge).
+
 ## The matrix
 
 Columns are each access level crossed with **where your edit lands**: a non-protected environment, a protected environment, or the default value (what an environment serves when none of its own rules matched).
