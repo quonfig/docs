@@ -42,7 +42,7 @@ shapes, example contexts, evaluation summaries) to a local server.
 | SDK | Version | ns per read, context built per call | ns per read, context reused | Allocation per read, built per call | Allocation per read, reused |
 |---|---|---|---|---|---|
 | Go | 2.2.1 | 1,360 | 1,012 | 16 allocs, 1,217 B | 10 allocs, 593 B |
-| Node | 2.3.0 | 1,562 | 1,648 | about 4.5 KB (estimate) | about 5.0 KB (estimate) |
+| Node | 2.3.1 | 733 | 826 | about 1.5 KB (estimate) | about 1.4 KB (estimate) |
 | Python | 3.2.1 | 6,839 | 6,714 | not measured | not measured |
 | Ruby | 2.3.1 | 24,477 | 23,712 | 23 objects | 21 objects |
 | Java | 2.5.1 | 578 | 477 | 1,328 B | 400 B |
@@ -53,13 +53,13 @@ shapes, example contexts, evaluation summaries) to a local server.
 | SDK | Version | ns per read, context built per call | ns per read, context reused | Allocation per read, built per call | Allocation per read, reused |
 |---|---|---|---|---|---|
 | Go | 2.2.1 | 987 | 698 | 11 allocs, 944 B | 5 allocs, 320 B |
-| Node | 2.3.0 | 1,716 | 1,709 | about 4.9 KB (estimate) | about 5.3 KB (estimate) |
+| Node | 2.3.1 | 513 | 512 | about 0.9 KB (estimate) | about 0.9 KB (estimate) |
 | Python | 3.2.1 | 4,752 | 4,702 | not measured | not measured |
 | Ruby | 2.3.1 | 18,453 | 17,706 | 21 objects | 19 objects |
 | Java | 2.5.1 | 464 | 299 | 1,432 B | 496 B |
 | .NET | 2.3.1 | 582 | 380 | 1,368 B | 336 B |
 
-1,000 ns is one microsecond. Node 2.3.0 is the latest published Node release.
+1,000 ns is one microsecond.
 
 ### With telemetry off
 
@@ -68,7 +68,7 @@ The same reads with all telemetry turned off, context built per call:
 | SDK | Version | Targeted flag, ns per read | Log level, ns per read |
 |---|---|---|---|
 | Go | 2.2.1 | 854 | 632 |
-| Node | 2.3.0 | 929 | 666 |
+| Node | 2.3.1 | 571 | 328 |
 | Python | 3.2.1 | 4,686 | 3,671 |
 | Ruby | 2.3.1 | 18,439 | 13,581 |
 | Java | 2.5.1 | 448 | 335 |
@@ -116,13 +116,12 @@ Then, from the SDK's folder:
 | Java | `./gradlew :core:bench` |
 | .NET | `scripts/bench.sh` |
 
-Each prints one JSON line per scenario, case and setting. The Python, Ruby,
-Java and .NET runners are in the release tags measured above. The Go and Node
-runners were added after the releases measured here (Go 2.2.1, Node 2.3.0), in
-changes that touch only tests and scripts: to reproduce those rows, check out
-the release tag and copy the runner (`scripts/bench.mjs` for Node; the
-`bench_*_test.go` files and `scripts/bench.sh` for Go) from the repo's `main`
-branch.
+Each prints one JSON line per scenario, case and setting. The Node, Python,
+Ruby, Java and .NET runners are in the release tags measured above. The Go
+runner was added after Go 2.2.1, in a change that touches only tests and
+scripts: to reproduce the Go row, check out the release tag and copy the
+runner (the `bench_*_test.go` files and `scripts/bench.sh`) from the repo's
+`main` branch.
 
 ## How the numbers are kept honest
 
