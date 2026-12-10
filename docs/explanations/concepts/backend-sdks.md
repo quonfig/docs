@@ -67,6 +67,7 @@ the stream recovers ([Reliability](/docs/explanations/architecture/resiliency)).
 
 Note that the evaluation is always happening in-process in your application.
 Feature flags and config are stored in process so are lightning fast (no API calls when you access them).
+For measured per-SDK numbers, see [SDK performance](/docs/sdks/performance).
 
 [See Frontend SDKs to compare](/docs/explanations/concepts/frontend-sdks.md)
 
