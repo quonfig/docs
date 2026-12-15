@@ -281,12 +281,11 @@ A pre-commit git hook is installed by `qfg init` to run this automatically.
 ```bash
 qfg secret status                              # keysets, their keys, which private keys this shell holds, values per key
 qfg secret create-keyset QUONFIG_KEYSET_PROD   # admin: new key pair; public key to quonfig.json, private key printed once
-qfg secret migrate --map OLD_ENV_VAR=QUONFIG_KEYSET   # move old-format (decryptWith) secrets to secrets/; add --apply to write
 ```
 
 - `status` writes nothing and never prints a key or a value.
 - `create-keyset` changes `quonfig.json`, so it needs a workspace admin. It prints the private key entry (`qf1-priv-...`) once, after the commit lands; store it in your password manager and set it as the env var named after the keyset on every server that reads those secrets.
-- `migrate` is a one-off for workspaces that still hold the old format. Without `--apply` it only shows the plan.
+- Moving secrets from the old format is a one-off that only `qfg` 0.14.0 can do; see [Moving from the old secrets format](/docs/explanations/features/secret-management#moving-from-the-old-secrets-format).
 
 Commands to add a key to an existing keyset and re-encrypt its values (`add-key`, `rotate`) are not released yet. See [If a key or a secret leaks](/docs/explanations/features/secret-management#if-a-key-or-a-secret-leaks) for what to do today.
 

@@ -278,14 +278,6 @@ In datadir mode the SDK reads `secrets/` from your workspace checkout like any o
 
 ## Moving from the old secrets format
 
-Before `qf1`, a secret was a config in `configs/` whose values named a key config with `decryptWith`, and keys were made with `qfg generate-new-hex-key`. The SDK versions above no longer read that format. `qfg secret migrate` moves those values into `secrets/`:
+Before `qf1`, a secret was a config in `configs/` whose values named a key config with `decryptWith`, and keys were made with `qfg generate-new-hex-key`. That format is gone: the SDK versions above ignore `decryptWith`, and the Quonfig git server rejects any push that contains a `decryptWith` value.
 
-```bash
-# Show what would change (writes nothing)
-qfg secret migrate --map QUONFIG_SECRET_KEY_DEFAULT=QUONFIG_KEYSET --map QUONFIG_SECRET_KEY_PRODUCTION=QUONFIG_KEYSET_PROD
-
-# Write it: one commit that only adds secrets/ files
-qfg secret migrate --map QUONFIG_SECRET_KEY_DEFAULT=QUONFIG_KEYSET --map QUONFIG_SECRET_KEY_PRODUCTION=QUONFIG_KEYSET_PROD --apply
-```
-
-Each `--map` names an old key's env var (which must be set in your shell) and the keyset its values move to; create the keysets first. The old copies stay in `configs/` until you run the same command with `--cleanup --apply`, after every service runs an SDK version from the table above. Run `qfg secret migrate --help` for the details.
+If a workspace still holds an old-format secret, re-create it in the new format. For each such config, note its plaintext values, delete its file from `configs/`, and create it again as a secret with the same key (`qfg create <key> --secret`, then `qfg set-default <key> --environment=<env> --secret` for each environment). A key can live in only one directory, so the old file has to go before the secret is created.
