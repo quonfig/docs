@@ -61,15 +61,17 @@ The encryption is X25519, HKDF-SHA256 and AES-256-GCM, with a fresh key for ever
 
 Only backend SDKs read secrets. Every service that reads a secret needs at least these versions:
 
-| SDK | Package | Minimum version |
-|---|---|---|
-| [Node.js](/docs/sdks/node) | `@quonfig/node` | 2.3.0 |
-| [Go](/docs/sdks/go) | `github.com/quonfig/sdk-go/v2` | 2.2.0 |
-| [Python](/docs/sdks/python) | `quonfig` | 3.2.0 |
-| [Ruby](/docs/sdks/ruby) | `quonfig` gem | 2.3.0 (Ruby 3.2 or newer, with OpenSSL; X25519 needs Ruby 3.1+ and the openssl gem 3.0+, which the gem's floor already covers) |
-| [Java](/docs/sdks/java) | `com.quonfig:sdk-java` | 2.5.0 |
-| [.NET](/docs/sdks/dotnet) | `Quonfig.Sdk` | 2.3.0 |
-| [`qfg` CLI](/docs/tools/cli) | `@quonfig/cli` | 0.14.0 |
+| SDK | Package | Minimum version | Ready for newer key versions |
+|---|---|---|---|
+| [Node.js](/docs/sdks/node) | `@quonfig/node` | 2.3.0 | 3.0.0 |
+| [Go](/docs/sdks/go) | `github.com/quonfig/sdk-go/v2` (v3: `.../sdk-go/v3`) | 2.2.0 | 3.0.0 |
+| [Python](/docs/sdks/python) | `quonfig` | 3.2.0 | 4.0.0 |
+| [Ruby](/docs/sdks/ruby) | `quonfig` gem | 2.3.0 (Ruby 3.2 or newer, with OpenSSL; X25519 needs Ruby 3.1+ and the openssl gem 3.0+, which the gem's floor already covers) | 3.0.0 |
+| [Java](/docs/sdks/java) | `com.quonfig:sdk-java` | 2.5.0 | 3.0.0 |
+| [.NET](/docs/sdks/dotnet) | `Quonfig.Sdk` | 2.3.0 | 3.0.0 |
+| [`qfg` CLI](/docs/tools/cli) | `@quonfig/cli` | 0.14.0 | 0.16.0 |
+
+The last column is the first release whose `QUONFIG_KEYSET` reader skips a private key of a newer format instead of failing. A keyset can only hold such a key once every service that reads it is on that release, so upgrading now leaves room for a future key format. The 3.0 (Python 4.0) releases also remove the old `decryptWith` option.
 
 The OpenFeature providers read secrets through the SDK they wrap, so the SDK version above is what counts.
 
