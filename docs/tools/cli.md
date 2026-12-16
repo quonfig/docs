@@ -274,20 +274,25 @@ qfg verify ./my-config
 
 A pre-commit git hook is installed by `qfg init` to run this automatically.
 
-### secret
+### keyset
 
-`qfg secret` manages the keysets that [secrets](/docs/explanations/features/secret-management) are encrypted to. Writing a secret is `qfg create --secret` or `qfg set-default --secret`; these commands set up and inspect the keys.
+`qfg keyset` manages the keysets that [secrets](/docs/explanations/features/secret-management) are encrypted to. Writing a secret is `qfg create --secret` or `qfg set-default --secret`; these commands set up, inspect and rotate the keys. They need `qfg` 0.17.0 or newer.
 
 ```bash
-qfg secret status                              # keysets, their keys, which private keys this shell holds, values per key
-qfg secret create-keyset QUONFIG_KEYSET_PROD   # admin: new key pair; public key to quonfig.json, private key printed once
+qfg keyset status                                # keysets, their keys, which private keys this shell holds, values per key
+qfg keyset create QUONFIG_KEYSET_PROD            # admin: new key pair; public key to quonfig.json, private key handed over once
+qfg keyset rotate start QUONFIG_KEYSET_PROD      # admin: add a new key beside the current one
+qfg keyset rotate finish QUONFIG_KEYSET_PROD     # dry run; add --apply to re-encrypt every value to the new key
+qfg keyset rotate abort QUONFIG_KEYSET_PROD      # admin: drop the pending key before finishing
 ```
 
-- `status` writes nothing and never prints a key or a value.
-- `create-keyset` changes `quonfig.json`, so it needs a workspace admin. It prints the private key entry (`qf1-priv-...`) once, after the commit lands; store it in your password manager and set it as the env var named after the keyset on every server that reads those secrets.
-- Moving secrets from the old format is a one-off that only `qfg` 0.14.0 can do; see [Moving from the old secrets format](/docs/explanations/features/secret-management#moving-from-the-old-secrets-format).
+- `status` writes nothing and never prints a key or a value. During a rotation it shows `rotation in progress` with both fingerprints and the next step.
+- `create` and `rotate start` change `quonfig.json`, so they need a workspace admin. Each hands over a private key entry (`qf1-priv-...`) once, after the commit lands. It is printed only to a terminal; `--private-key-file <path>` writes it to a new file (mode 0600, never overwrites) instead. When stdout is not a terminal (a pipe, CI, an agent), the command refuses unless you pass `--private-key-file` or `--print-private-key`.
+- `rotate finish` needs both private entries in the keyset's env var on the machine that runs it. Without `--apply` it is a dry run. With `--apply` it writes one commit that re-encrypts every value on the keyset to the new key and removes the old public key. No secret's value changes.
+- `rotate abort` refuses once any value is encrypted to the pending key.
+- `qfg secret create-keyset` and `qfg secret status` are the old names of `create` and `status`. They still run and print a deprecation warning.
 
-Commands to add a key to an existing keyset and re-encrypt its values (`add-key`, `rotate`) are not released yet. See [If a key or a secret leaks](/docs/explanations/features/secret-management#if-a-key-or-a-secret-leaks) for what to do today.
+See [Rotate a keyset](/docs/explanations/features/secret-management#rotate-a-keyset) for the full order of steps, including when each server can drop the old private key.
 
 ### pull
 
@@ -1215,5 +1220,5 @@ echo $QUONFIG_DOMAIN $QUONFIG_API_BASE_URL_OVERRIDE
 - `QUONFIG_API_BASE_URL_OVERRIDE` - Full API base URL; wins over `QUONFIG_DOMAIN`
 - `QUONFIG_DIR` - Default local directory for `pull`, `push`, `generate` and `serve` (avoids repeating `--dir`)
 - `QUONFIG_ENVIRONMENT` - Read **only** by the two commands that run as a service: `qfg serve` (flag, then the variable, then `development`) and `qfg run`. Every operator command that reads or writes a workspace (`get`, `set-default`, `set-rollout`, `override`, `log-level`, ...) ignores it and takes `--environment` (or `--env` for `override`) explicitly. The rule: the variable tells a service what it _is_; the flag tells the CLI what to _aim at_. An ambient variable must never choose where a write lands.
-- `QUONFIG_KEYSET`, `QUONFIG_KEYSET_<NAME>` - Private keys of a secrets keyset. Read only to decrypt a secret (`qfg get`, `qfg run`) and by `qfg secret status`; never needed to write one. See [Secret Management](/docs/explanations/features/secret-management).
+- `QUONFIG_KEYSET`, `QUONFIG_KEYSET_<NAME>` - Private keys of a secrets keyset. Read only to decrypt a secret (`qfg get`, `qfg run`) and by `qfg keyset status` and `qfg keyset rotate finish`; never needed to write one. See [Secret Management](/docs/explanations/features/secret-management).
 - `NO_COLOR` - Disable colored output

@@ -24,7 +24,7 @@ A **keyset** is a named lock. It has two halves:
 
 The keyset's name is also the name of that environment variable. It is `QUONFIG_KEYSET` or starts with `QUONFIG_KEYSET_`, for example `QUONFIG_KEYSET_PROD`.
 
-1. An admin creates a keyset once with `qfg secret create-keyset`. The public key goes into `quonfig.json`; the private key is printed once.
+1. An admin creates a keyset once with `qfg keyset create`. The public key goes into `quonfig.json`; the private key is handed over once.
 2. You put the private key in the environment variable of the same name on every server that reads those secrets, the same way you set any other secret env var.
 3. Anyone with write access runs `qfg create --secret` or `qfg set-default --secret`. The CLI encrypts the value on their machine with the public key and stores only the encrypted text.
 4. Quonfig delivers the encrypted text to your backend applications.
@@ -73,6 +73,8 @@ Only backend SDKs read secrets. Every service that reads a secret needs at least
 
 The last column is the first release whose `QUONFIG_KEYSET` reader skips a private key of a newer format instead of failing. A keyset can only hold such a key once every service that reads it is on that release, so upgrading now leaves room for a future key format. The 3.0 (Python 4.0) releases also remove the old `decryptWith` option.
 
+The `qfg keyset` commands on this page need `@quonfig/cli` 0.17.0 or newer. Before that, `qfg keyset create` and `qfg keyset status` were `qfg secret create-keyset` and `qfg secret status`; the old names still run and print a deprecation warning.
+
 The OpenFeature providers read secrets through the SDK they wrap, so the SDK version above is what counts.
 
 An older SDK does not fail on a secret, which is why this matters:
@@ -89,7 +91,7 @@ Upgrade every backend service that reads a secret before you create it. When you
 Check what the workspace already has:
 
 ```bash
-qfg secret status
+qfg keyset status
 ```
 
 It lists each keyset in `quonfig.json`, its keys by fingerprint, whether your shell holds the matching private key, and how many secrets use each key. It never prints a key or a value, and it writes nothing. If the keyset you need exists, skip to [Write a secret](#write-a-secret).
@@ -97,7 +99,7 @@ It lists each keyset in `quonfig.json`, its keys by fingerprint, whether your sh
 To create one (a workspace admin, because it changes `quonfig.json`):
 
 ```bash
-qfg secret create-keyset QUONFIG_KEYSET_PROD
+qfg keyset create QUONFIG_KEYSET_PROD
 ```
 
 This makes a new key pair on your machine, commits the public key to `quonfig.json`, and then prints the private key entry once:
@@ -109,6 +111,14 @@ Private key entry for QUONFIG_KEYSET_PROD, shown once (Quonfig does not keep it)
 
 qf1-priv-...
 ```
+
+The entry is printed only to a terminal. To keep it off the screen, or when the command's output is captured (a script, CI, an agent), write it to a new file instead:
+
+```bash
+qfg keyset create QUONFIG_KEYSET_PROD --private-key-file ~/quonfig-keyset-prod.key
+```
+
+The file is created with mode 0600 and the command never overwrites an existing one. Move the entry into your password manager, then delete the file.
 
 Quonfig does not keep the private key. Right away:
 
@@ -231,21 +241,86 @@ const credentials = JSON.parse(quonfig.getString("payments.provider.credentials"
 
 `--secret` on a key that already exists as a `json` (or any other non-string) config is refused.
 
+## Rotate a secret
+
+To rotate a secret is to replace its value. For a credential, get the new value from its provider first (a new Stripe key, a new database password), then write it:
+
+```bash
+qfg set-default stripe.api-key --environment=production --secret --value-from-env STRIPE_LIVE_KEY --confirm
+```
+
+The new value is encrypted to the same keyset as the one it replaces, and your servers pick it up like any other config change. Nothing about the keyset changes, and no private key is needed.
+
+## Rotate a keyset
+
+To rotate a keyset is to replace its key pair. Every secret keeps its value; only the key it is encrypted to changes. Do this when a private key may have been exposed, when someone who held it leaves, or on whatever schedule your policy sets.
+
+A keyset holds one key, or two while a rotation is in progress. The rotation has two commands with a deploy between them, so that no server is ever asked to read a value it has no key for.
+
+**1. Start the rotation** (a workspace admin):
+
+```bash
+qfg keyset rotate start QUONFIG_KEYSET_PROD --private-key-file ~/quonfig-keyset-prod-next.key
+```
+
+This makes a new key pair and adds the new public key to the keyset in `quonfig.json`, after the current one. New secrets are still encrypted to the current key. The new private key entry is handed over once, the same way as for `qfg keyset create`. Save it in your password manager.
+
+**2. Put both private entries on every server that reads the keyset, and deploy.** The environment variable takes a comma-separated list:
+
+```bash
+QUONFIG_KEYSET_PROD="qf1-priv-<current>,qf1-priv-<new>"
+```
+
+Cover everything that reads these secrets: each service, scheduled jobs, CI, and the shells of people who run `qfg run` or `qfg get --reveal`. `qfg keyset status` shows `rotation in progress` with both fingerprints until you finish.
+
+**3. Finish the rotation** (an admin, on a machine whose `QUONFIG_KEYSET_PROD` holds both entries):
+
+```bash
+qfg keyset rotate finish QUONFIG_KEYSET_PROD           # dry run: reports what would change, writes nothing
+qfg keyset rotate finish QUONFIG_KEYSET_PROD --apply
+```
+
+In one commit, this re-encrypts every value on the keyset to the new key and removes the old public key. It checks that each new value decrypts to the same plaintext before it writes anything, and it never prints a key or a value. If any value on the keyset can't be decrypted, it stops and lists them.
+
+**4. Remove the old private entry, service by service.** A server can drop the old entry only once the config it serves comes from the finish commit or later. Until then it is still holding values encrypted to the old key.
+
+- **Servers that read config over the network** usually have the new values within seconds, but not always: a server that has just started may briefly serve an older copy, and so may one that has fallen back to a cached copy.
+- **Servers that read a workspace directory built into their image** (datadir mode) hold the old values until you deploy an image built after the finish commit. If you roll back to an older image, that image needs the old entry again.
+
+Holding both entries costs nothing, so there is no hurry. Remove the old entry in a later deploy and watch the first instance. A secret read that fails with `key_not_held` and names the old key's fingerprint means that instance is still serving config from before the finish commit: put the old entry back and try again later.
+
+**5. Delete the old entry from your password manager last**, once no server and no image you might roll back to still needs it.
+
+### Back out of a rotation
+
+Before you finish, `qfg keyset rotate abort QUONFIG_KEYSET_PROD` removes the pending key. Then remove its private entry from any server where you already added it.
+
+After you finish, there is no unrotate command. While your servers still hold the old entry, you can undo the finish commit in a local copy of the workspace:
+
+```bash
+qfg pull
+git revert <finish commit>
+qfg push
+```
+
+The undo takes effect only once it is pushed.
+
+### What rotating a keyset does not do
+
+The workspace repo keeps every encrypted value in its git history. Rotating a keyset re-encrypts the current values, but anyone who holds the old private key and a copy of the repo can still decrypt every value that was ever written to the old key. Rotating a keyset protects what you write from now on. It does not take back what was already exposed.
+
 ## If a key or a secret leaks
 
-**Rotate the leaked credentials at their providers first.** Issue a new Stripe key, a new database password, and so on, then write the new values to Quonfig. Re-encrypting old values does not help: the workspace repo keeps every encrypted value in its git history, so anyone holding a leaked private key can still decrypt every past value on that key. Only changing the real credential makes the old one useless.
+If only a **secret value** leaked, [rotate that secret](#rotate-a-secret): get a new credential from its provider and write the new value. The keyset is fine.
 
-If a **private key** leaked (an env var dump, a laptop, a CI log), anyone holding it can also read every value written to that key from now on. Write the new credentials to a new key:
+If a **private key** leaked (an env var dump, a laptop, a CI log), treat every secret on that keyset as exposed, including past values. Do both of these, in this order:
 
-1. Create a new keyset, for example `qfg secret create-keyset QUONFIG_KEYSET_PROD_2`, and set its private key on every server that reads those secrets.
-2. Write each rotated credential to it with `qfg set-default <key> --environment=<env> --secret --keyset QUONFIG_KEYSET_PROD_2`, once per environment that uses the old keyset (and `--environment="[Default]"` if the default rules do). `set-default` writes an environment's fallback value; a secret with targeting rules also needs those rule values rewritten in its file under `secrets/`.
-3. When `qfg secret status` shows no values left on the old keyset, an admin removes it from `quonfig.json` (`qfg pull`, edit, `qfg push`) and you delete its env var. Quonfig refuses to remove a public key that values still use.
+1. **[Rotate the keyset](#rotate-a-keyset)** through the finish step. Until the rotation is finished, new values are still encrypted to the leaked key.
+2. **Rotate every credential on that keyset at its provider**, and write the new values with `qfg set-default`. Written after the finish, they are encrypted only to the new key.
 
-If only a **secret value** leaked, rotate that credential at its provider and write the new value with `qfg set-default`. The keyset is fine.
+The second step is the one that makes the leak harmless. Re-encrypting an old value does not help, because the leaked key still opens the copy in git history. Only changing the real credential makes the old one useless.
 
-:::info Key rotation commands are not available yet
-`qfg secret add-key` and `qfg secret rotate`, which will add a new key to an existing keyset and re-encrypt its values to it in one commit, are not released yet. Until they are, use a new keyset as above. Planned key rotation doesn't protect git history either, so after a leak the provider-side rotation is always the step that matters.
-:::
+If a credential is being abused right now, revoke it at its provider at once, before the keyset rotation, and accept the outage until the new value is written.
 
 ## What Quonfig can and cannot see
 
@@ -258,7 +333,7 @@ Secrets are encrypted before they reach Quonfig, to public keys you publish in y
 | Quonfig's servers | encrypted values only. They can't read a stored secret for any customer. |
 | One of your servers' environment | every value on the keysets that server holds, including past values in git history. Rotate the credentials at their providers. |
 
-One limit to know: the public keys in `quonfig.json` decide who can read what you write next. Someone who could replace a public key there (a workspace admin, or an attacker in control of Quonfig) would receive the secrets written after the swap. Your servers would then fail to decrypt those values, so it would not go unnoticed, but the new values would already be exposed. Changing `quonfig.json` needs a workspace admin, and `qfg secret status` shows the fingerprints of every public key, so you can check them against your own record.
+One limit to know: the public keys in `quonfig.json` decide who can read what you write next. Someone who could replace a public key there (a workspace admin, or an attacker in control of Quonfig) would receive the secrets written after the swap. Your servers would then fail to decrypt those values, so it would not go unnoticed, but the new values would already be exposed. Changing `quonfig.json` needs a workspace admin, and `qfg keyset status` shows the fingerprints of every public key, so you can check them against your own record.
 
 ## Using secrets with AI agents
 
@@ -269,6 +344,7 @@ An agent's shell commands and their output usually end up in a transcript, a log
 - **Verify with the fingerprint.** `qfg get <key> --environment=<env>` shows the keyset, key and fingerprint, which is enough to confirm a write landed. An agent should never pass `--reveal`.
 - **Don't read secret files.** An agent shouldn't `cat` a `.env` file or print `QUONFIG_KEYSET*` variables. To check a variable is set, use `[ -n "$QUONFIG_KEYSET_PROD" ] && echo set`.
 - **Run, don't print.** To give a build step or migration a secret, use [`qfg run`](/docs/tools/qfg-run).
+- **Keep private keys out of the transcript.** `qfg keyset create` and `qfg keyset rotate start` hand over a private key. When their output is captured they refuse to print it, so an agent passes `--private-key-file <path>` and tells you where the file is. An agent should never pass `--print-private-key`, and never read the file back.
 
 For a coding agent, the [Quonfig agent skill](/docs/tools/agent-skill) includes these rules.
 
