@@ -251,6 +251,13 @@ qfg set-default stripe.api-key --environment=production --secret --value-from-en
 
 The new value is encrypted to the same keyset as the one it replaces, and your servers pick it up like any other config change. Nothing about the keyset changes, and no private key is needed.
 
+Replace the value everywhere the secret holds it:
+
+- Run the command once for each environment that has its own value, and with `--environment="[Default]"` if environments inherit the default.
+- `set-default` writes an environment's fallback value and keeps its targeting rules. If the secret has targeting rules that carry their own values, those still hold the old credential: rewrite them in the secret's file under `secrets/` (`qfg pull`, edit, `qfg push`), or pass `--replace-targeting` to drop the rules.
+
+`qfg get <key> --environment=<env>` shows a new fingerprint for each value you replaced.
+
 ## Rotate a keyset
 
 To rotate a keyset is to replace its key pair. Every secret keeps its value; only the key it is encrypted to changes. Do this when a private key may have been exposed, when someone who held it leaves, or on whatever schedule your policy sets.
@@ -284,7 +291,7 @@ In one commit, this re-encrypts every value on the keyset to the new key and rem
 
 **4. Remove the old private entry, service by service.** A server can drop the old entry only once the config it serves comes from the finish commit or later. Until then it is still holding values encrypted to the old key.
 
-- **Servers that read config over the network** usually have the new values within seconds, but not always: a server that has just started may briefly serve an older copy, and so may one that has fallen back to a cached copy.
+- **Servers that read config over the network** usually have the new values within seconds, but not always: a server that has just started may briefly serve an older copy, and so may one that has fallen back to a cached copy or to a secondary that is behind.
 - **Servers that read a workspace directory built into their image** (datadir mode) hold the old values until you deploy an image built after the finish commit. If you roll back to an older image, that image needs the old entry again.
 
 Holding both entries costs nothing, so there is no hurry. Remove the old entry in a later deploy and watch the first instance. A secret read that fails with `key_not_held` and names the old key's fingerprint means that instance is still serving config from before the finish commit: put the old entry back and try again later.
@@ -316,7 +323,7 @@ If only a **secret value** leaked, [rotate that secret](#rotate-a-secret): get a
 If a **private key** leaked (an env var dump, a laptop, a CI log), treat every secret on that keyset as exposed, including past values. Do both of these, in this order:
 
 1. **[Rotate the keyset](#rotate-a-keyset)** through the finish step. Until the rotation is finished, new values are still encrypted to the leaked key.
-2. **Rotate every credential on that keyset at its provider**, and write the new values with `qfg set-default`. Written after the finish, they are encrypted only to the new key.
+2. **Rotate every credential on that keyset at its provider**, and write the new values as in [Rotate a secret](#rotate-a-secret): every environment, and every targeting rule that carries its own value. Written after the finish, they are encrypted only to the new key.
 
 The second step is the one that makes the leak harmless. Re-encrypting an old value does not help, because the leaked key still opens the copy in git history. Only changing the real credential makes the old one useless.
 
