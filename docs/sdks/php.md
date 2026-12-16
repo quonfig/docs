@@ -64,7 +64,12 @@ Your workspace is a git repo of JSON files (see
 build step and ship it with your app:
 
 ```bash
-qfg pull --dir ./quonfig-workspace
+qfg pull --dir ./build/quonfig
+# Ship the files and the commit id, but not the clone's .git directory:
+# its .git/config holds the read token qfg used to clone the workspace.
+mkdir -p ./quonfig-workspace/.git
+rsync -a --delete --exclude .git ./build/quonfig/ ./quonfig-workspace/
+git -C ./build/quonfig rev-parse HEAD > ./quonfig-workspace/.git/HEAD
 ```
 
 Then point the client at it and choose the environment to evaluate:
@@ -85,9 +90,11 @@ constructor throws `MissingEnvironmentError` or `InvalidEnvironmentError`.
 Under PHP-FPM the SDK compiles the workspace once and caches the result in
 APCu (or a private temp file), keyed on the commit `.git/HEAD` points at. So:
 
-- Keep `.git/HEAD` and the ref it names in the deployed directory. Without
-  `.git`, the SDK hashes every workspace file on each request to notice
-  changes. That works, but it costs more.
+- Ship a `.git/HEAD` that holds the commit id, as the build step above does.
+  Do not ship the clone's whole `.git` directory: `qfg pull` stores a read
+  token for your workspace repo in its `.git/config`. Without any `.git/HEAD`,
+  the SDK hashes every workspace file on each request to notice changes. That
+  works, but it costs more.
 - Ship a new workspace by checking it out into a new directory and switching
   a symlink. Edits to files in place are not picked up until HEAD moves.
 
@@ -121,7 +128,10 @@ host shares: APCu when it is enabled, otherwise a private file under
   within `snapshotTtl` of its next request.
 
 Each refresh, `304`s included, is one billed delivery request: about 4 a
-minute per host at the default TTL, and nothing on an idle host.
+minute per shared store at the default TTL (one per host for the file store,
+or one per PHP-FPM master when APCu is on), and nothing on an idle host.
+Long-lived workers that call `refresh()` themselves are billed differently; see
+[worker mode](#octane-roadrunner-frankenphp-workers-and-queue-workers).
 
 ### API URLs
 
@@ -184,7 +194,7 @@ if ($quonfig->isEnabled('my-first-feature-flag')) {
 `isEnabled()` is true only when the flag resolves to the bool `true`. It never
 throws: a missing key, a flag with no matching rule, a non-bool value (a
 stored string `"true"` included) or any error returns `false` and logs one
-WARN per key.
+WARN per key (none for a missing key under `onNoDefault: ignore`).
 
 ## Context
 
@@ -247,7 +257,7 @@ They follow the shared [typed-getter contract](/docs/explanations/concepts/typed
 
 - A missing key returns your default. A read that fails (a value of another
   type, a malformed value, an unset ENV_VAR, a decryption failure) also
-  returns your default, and logs one WARN per key. An explicit `null` default
+  returns your default, and logs one WARN per key per process. An explicit `null` default
   counts as a default.
 - There is no string coercion: a stored string `"false"` is not a bool, and
   `"3"` is not a number. An int is accepted for a float.
@@ -259,8 +269,8 @@ With no default, the `onNoDefault` option decides:
 | `onNoDefault` | Missing key | Failed read |
 |---|---|---|
 | `error` (default) | Throws `MissingDefaultError` | Throws `TypeMismatchError`, `EnvVarParseError`, `MissingEnvVarError` or `DecryptionError` |
-| `warn` | Returns `null` and logs a WARN | Returns `null` and logs a WARN |
-| `ignore` | Returns `null` | Returns `null` and logs a WARN |
+| `warn` | Returns `null` and logs a WARN on every such read | Returns `null` and logs one WARN per key |
+| `ignore` | Returns `null` | Returns `null` and logs one WARN per key |
 
 All of them are in `Quonfig\Exception\` and extend `QuonfigException`.
 
@@ -342,10 +352,33 @@ per-request state; use `withContext()` for request context.
 
 A long-lived process re-reads the shared store every `snapshotTtl`, so it sees
 a snapshot that any other process on the host refreshed. It does not refresh
-the store by itself until the process exits, so call `refresh()` on your own
-timer: in a web worker from a hook that runs after the response, in a queue
-worker between jobs. `refresh()` never throws; on failure it keeps the current
-config.
+the store by itself until the process exits, so something on the host has to
+call `refresh()` on a timer. `refresh()` never throws; on failure it keeps the
+current config.
+
+`refresh()` always fetches: it does not check whether another process on the
+host refreshed the shared store a moment ago. Each call is its own billed
+delivery request, so if every worker calls it every 15 seconds, a host with N
+workers makes about N x 4 requests a minute, not 4. To keep it at 4 a minute
+per host, call `refresh()` from one process per host:
+
+```php
+// bin/quonfig-refresh.php, run once per host (supervisor, systemd, a sidecar).
+$quonfig = new Quonfig\Client(); // same sdkKey and apiUrls as the workers
+while (true) {
+    $quonfig->refresh();
+    sleep(15);
+}
+```
+
+The loop and the workers share the snapshot through the temp-dir file store.
+Leave APCu off in the CLI (the default, `apc.enable_cli=0`): each CLI process
+gets its own APCu memory, so a snapshot the loop wrote there would not reach
+the workers.
+
+If you would rather refresh from inside each worker (simpler, at N times the
+requests), do it from a hook that runs after the response, or between jobs in a
+queue worker:
 
 ```php
 use Illuminate\Support\Facades\Event;
@@ -370,7 +403,8 @@ to send its last telemetry.
 ### Serverless (Bref, Laravel Vapor)
 
 Use datadir mode. Run `qfg pull --dir` in your build and ship the workspace in
-the deploy artifact, keeping its `.git/HEAD`. In delivery mode each new Lambda
+the deploy artifact with only its `.git/HEAD`, as
+[datadir mode](#datadir-mode-bundle-your-workspace-at-deploy) shows. In delivery mode each new Lambda
 instance, with its own empty APCu and `/tmp`, would fetch config inside a
 user's request, and Lambda may freeze an instance before an after-response
 refresh finishes.
