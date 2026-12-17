@@ -1,12 +1,12 @@
 ---
-title: Android (Kotlin)
+title: Android
 unlisted: true
 ---
 
-<!-- DRAFT: unlisted until sdk-kotlin 0.1.0 is published to Maven Central (qfg-lt5cr.7). -->
+<!-- DRAFT: unlisted until sdk-android 0.1.0 is published to Maven Central (qfg-lt5cr.7). -->
 
 The native **Android** SDK (Android 7.0+, API 24) — artifact
-`com.quonfig:sdk-android`, package `com.quonfig.sdk`. Written in Kotlin,
+`com.quonfig:sdk-android`, package `com.quonfig.android`. Written in Kotlin,
 callable from Java, coroutines throughout. Its only runtime dependencies are
 `kotlinx-coroutines-android` and `androidx.lifecycle:lifecycle-process`.
 
@@ -20,7 +20,7 @@ on-device targeting engine.
 
 Distributed via **Maven Central**. Add it to your module's `build.gradle.kts`,
 replacing `VERSION` with the
-[latest release](https://github.com/quonfig/sdk-kotlin/releases/latest)
+[latest release](https://github.com/quonfig/sdk-android/releases/latest)
 (without the leading `v`):
 
 ```kotlin
@@ -53,9 +53,9 @@ JavaScript / React / Swift SDKs use — never ship a backend key in an APK, it c
 be unpacked):
 
 ```kotlin
-import com.quonfig.sdk.OnInitFailure
-import com.quonfig.sdk.Quonfig
-import com.quonfig.sdk.QuonfigContext
+import com.quonfig.android.OnInitFailure
+import com.quonfig.android.Quonfig
+import com.quonfig.android.QuonfigContext
 
 val context =
     QuonfigContext.Builder()
@@ -409,7 +409,7 @@ flags and configuration), not for advertising or tracking.
 
 How the SDK delivers telemetry, and what it does when the endpoint is slow or
 down, is the same in every SDK and is explained once on the
-[Telemetry](../explanations/architecture/telemetry.md) page. The Kotlin
+[Telemetry](../explanations/architecture/telemetry.md) page. The Android
 `QuonfigOptions.Builder` options and defaults (each `Duration` option also has a
 `...Millis` twin for Java):
 
