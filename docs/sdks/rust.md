@@ -83,9 +83,14 @@ at WARN. What happens next is set by `on_init_failure`:
 
 | Value | At the timeout |
 |---|---|
-| `OnInitFailure::Fail` (default) | `build()` returns `Err(BuildError::Init(..))`. No client exists, so your process exits and your orchestrator's restart is the retry. If every delivery leg rejects the SDK key (401, 403, 404 or 410), it fails at once. |
+| `OnInitFailure::Fail` (default) | `build()` returns `Err(BuildError::Init(..))`. No client exists, so your process exits and your orchestrator's restart is the retry. |
 | `OnInitFailure::Wait` | `build()` keeps blocking and retrying until a config arrives, logging a WARN every 30s. |
 | `OnInitFailure::Continue` | `build()` returns a client with no config and logs an ERROR. It keeps retrying in the background. Until it heals, the `_or` getters return your defaults, the `Result` getters return `Err(EvalError::NotReady)`, and evaluation details report `PROVIDER_NOT_READY`. |
+
+If every delivery host rejects the SDK key (401, 403, 404 or 410), the policy acts at once instead
+of waiting for the timeout. `Fail` returns `Err(BuildError::Init(..))` with reason
+`InitErrorReason::Unauthorized`. `Continue` returns its not-ready client and logs an ERROR. `Wait`
+logs one ERROR and keeps blocking, because the key may be provisioned late.
 
 An `init_timeout` of zero runs exactly one attempt, then applies `on_init_failure`. It does not
 mean "no deadline".
