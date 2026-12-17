@@ -236,6 +236,30 @@ $bound->getString('homepage-hero', default: 'Welcome');
 $quonfig->isEnabled('my-first-feature-flag', ['device' => ['key' => 'abcdef', 'mobile' => true]]);
 ```
 
+## Developer overrides (`qfg override`)
+
+The [`qfg override`](/docs/tools/cli#override) CLI flips a flag for *your*
+developer machine without affecting anyone else. It writes a top-priority rule
+on the flag keyed on the property `quonfig-user.email`. The SDK adds that
+property whenever the `qfg login` token file is present, so the rule never
+fires on a server that never ran `qfg login`.
+
+Injection is **on by default**. When `~/.quonfig/tokens.json` (written by
+`qfg login`) exists, the SDK reads it when the client is built and adds
+`quonfig-user.email = <userEmail>` to the global context. A `quonfig-user`
+context you pass in `globalContext` wins. If the file is missing, the SDK does
+nothing; if it can't be read or parsed, it logs a warning and the client still
+starts.
+
+To opt out (for example on a shared box where `qfg login` has run):
+
+```php
+$quonfig = new Client(['enableQuonfigUserContext' => false]);
+```
+
+Or set `QUONFIG_DEV_CONTEXT=false` in the environment. Precedence: the option
+wins, then `QUONFIG_DEV_CONTEXT`, then the default (on).
+
 ## Dynamic Config
 
 ### Typed getters
@@ -350,55 +374,35 @@ due refresh runs at the end of the request or script, bounded by
 In a long-lived process, build the client once and share it. It holds no
 per-request state; use `withContext()` for request context.
 
-A long-lived process re-reads the shared store every `snapshotTtl`, so it sees
-a snapshot that any other process on the host refreshed. It does not refresh
-the store by itself until the process exits, so something on the host has to
-call `refresh()` on a timer. `refresh()` never throws; on failure it keeps the
-current config.
-
-`refresh()` always fetches: it does not check whether another process on the
-host refreshed the shared store a moment ago. Each call is its own billed
-delivery request, so if every worker calls it every 15 seconds, a host with N
-workers makes about N x 4 requests a minute, not 4. To keep it at 4 a minute
-per host, call `refresh()` from one process per host:
+A long-lived process does not refresh config on its own: the after-response
+refresh runs only when a PHP process ends. Call `refresh()` on a timer, every
+15 seconds or so, from a point between requests or jobs:
 
 ```php
-// bin/quonfig-refresh.php, run once per host (supervisor, systemd, a sidecar).
-$quonfig = new Quonfig\Client(); // same sdkKey and apiUrls as the workers
-while (true) {
-    $quonfig->refresh();
-    sleep(15);
+// Between requests or jobs in your worker loop:
+static $last = 0;
+if (time() - $last >= 15) {
+    $last = time();
+    $quonfig->refresh(); // never throws; keeps the current config on failure
 }
 ```
 
-The loop and the workers share the snapshot through the temp-dir file store.
-Leave APCu off in the CLI (the default, `apc.enable_cli=0`): each CLI process
-gets its own APCu memory, so a snapshot the loop wrote there would not reach
-the workers.
+In Laravel Octane, put that in a `RequestTerminated` listener; in a queue
+worker, in a `Queue::looping()` callback.
 
-If you would rather refresh from inside each worker (simpler, at N times the
-requests), do it from a hook that runs after the response, or between jobs in a
-queue worker:
+The process also re-reads the shared snapshot store every `snapshotTtl`, so it
+picks up a snapshot another process on the host wrote. `refresh()` always
+fetches, and each call is a billed delivery request: N workers each calling it
+every 15 seconds make about N x 4 requests a minute. To keep it at about 4 a
+minute per host, call `refresh()` from one process per host instead (a small
+loop run by supervisor, systemd or a sidecar, with the same `sdkKey` and
+`apiUrls`) and let the workers pick the snapshot up from the store.
 
-```php
-use Illuminate\Support\Facades\Event;
-use Laravel\Octane\Events\RequestTerminated;
-use Quonfig\Client;
-
-// In a service provider's boot():
-Event::listen(RequestTerminated::class, function () {
-    static $last = 0;
-    if (time() - $last >= 15) {
-        $last = time();
-        app(Client::class)->refresh();
-    }
-});
-```
-
-APCu is off in the CLI by default (`apc.enable_cli=0`), so Octane and
-RoadRunner workers share the snapshot through the temp-dir file unless you
-turn it on. Call `close()` when a long-lived process is done with the client,
-to send its last telemetry.
+APCu is off in the CLI by default (`apc.enable_cli=0`), so workers and such a
+loop share the snapshot through the temp-dir file store. Leave it off: each
+CLI process gets its own APCu memory, so a snapshot one wrote there would not
+reach the others. Call `close()` when a long-lived process is done with the
+client, to send its last telemetry.
 
 ### Serverless (Bref, Laravel Vapor)
 
@@ -487,6 +491,7 @@ $quonfig = new Client([
     'onInitFailure' => 'fail',        // fail | continue | wait
     'onNoDefault' => 'error',         // error | warn | ignore
     'globalContext' => [],
+    'enableQuonfigUserContext' => true, // quonfig-user.email from qfg login; env QUONFIG_DEV_CONTEXT
     'logger' => null,                 // any PSR-3 logger; default error_log() for WARNING and up
     'loggerKey' => null,              // the log level config shouldLog(loggerPath: ...) reads
     'collectEvaluationSummaries' => true,
