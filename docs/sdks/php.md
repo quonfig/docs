@@ -380,7 +380,8 @@ refresh runs only when a PHP process ends. Call `refresh()` on a timer, every
 
 ```php
 // Between requests or jobs in your worker loop:
-static $last = 0;
+static $last = null;
+$last ??= time(); // the constructor just loaded config
 if (time() - $last >= 15) {
     $last = time();
     $quonfig->refresh(); // never throws; keeps the current config on failure
