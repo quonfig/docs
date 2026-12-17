@@ -395,7 +395,7 @@ A [secret](/docs/explanations/features/secret-management) is read like any strin
 String webhookSecret = quonfig.getStringOrThrow("stripe.webhook.secret");
 ```
 
-Reading secrets needs `com.quonfig:sdk-java` **2.5.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails: a getter with a default returns it, and `getStringOrThrow` throws, naming the keyset and fingerprint it needed. Startup and every other config are unaffected. Keysets, writing secrets and what to do on a leak are on the [Secret Management](/docs/explanations/features/secret-management) page.
+Reading secrets needs `com.quonfig:sdk-java` **2.5.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. [Post-quantum `qf2:` secrets](/docs/explanations/features/secret-management#post-quantum-secrets) need **3.1.0 or newer** on a JDK with ML-KEM-768 (Java 24 or later, or a 17/21 update with the backport). The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails: a getter with a default returns it, and `getStringOrThrow` throws, naming the keyset and fingerprint it needed. Startup and every other config are unaffected. Keysets, writing secrets and what to do on a leak are on the [Secret Management](/docs/explanations/features/secret-management) page.
 
 ## Dynamic Log Levels
 

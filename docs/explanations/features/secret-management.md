@@ -19,8 +19,10 @@ A **keyset** is a named lock. It has two halves:
 
 | Half | Where it lives | Who needs it |
 |---|---|---|
-| Public key (`qf1-pub-...`) | your workspace repo, in `quonfig.json` | anyone writing a secret; the `qfg` CLI reads it for you |
-| Private key (`qf1-priv-...`) | an environment variable named after the keyset, on each server that reads the secrets, and in your password manager | only the runtimes (and people) that must read the secrets |
+| Public key (`qf2-pub-...`) | your workspace repo, in `quonfig.json` | anyone writing a secret; the `qfg` CLI reads it for you |
+| Private key (`qf2-priv-...`) | an environment variable named after the keyset, on each server that reads the secrets, and in your password manager | only the runtimes (and people) that must read the secrets |
+
+Keysets made with `qfg` before 0.18.0 have `qf1-pub-`/`qf1-priv-` keys. They keep working; see [Post-quantum secrets (qf2)](#post-quantum-secrets).
 
 The keyset's name is also the name of that environment variable. It is `QUONFIG_KEYSET` or starts with `QUONFIG_KEYSET_`, for example `QUONFIG_KEYSET_PROD`.
 
@@ -37,17 +39,17 @@ A common setup is two keysets: `QUONFIG_KEYSET` for development and staging, and
 A secret lives in its own file in the `secrets/` directory of the workspace repo, beside `configs/` and `feature-flags/`. It has the same shape as a config: a default, per-environment rules and targeting. Its type is `secret` and its values are always strings that look like this:
 
 ```
-qf1:QUONFIG_KEYSET_PROD:9c1e2f3a:4omlb-yZJdo1UPuCPYuiC0DXjew_IKvfdr8h...
+qf2:QUONFIG_KEYSET_PROD:9c1e2f3a:4omlb-yZJdo1UPuCPYuiC0DXjew_IKvfdr8h...
 ```
 
-That is the format version (`qf1`), the keyset, the fingerprint of the public key it was encrypted to, and the encrypted payload. The public keys in `quonfig.json` look like this:
+That is the format version (`qf2`, or `qf1` on an older keyset), the keyset, the fingerprint of the public key it was encrypted to, and the encrypted payload. The public keys in `quonfig.json` look like this:
 
 ```json
 {
   "secrets": {
     "keysets": {
-      "QUONFIG_KEYSET": { "publicKeys": ["qf1-pub-..."] },
-      "QUONFIG_KEYSET_PROD": { "publicKeys": ["qf1-pub-..."] }
+      "QUONFIG_KEYSET": { "publicKeys": ["qf2-pub-..."] },
+      "QUONFIG_KEYSET_PROD": { "publicKeys": ["qf2-pub-..."] }
     }
   }
 }
@@ -55,7 +57,7 @@ That is the format version (`qf1`), the keyset, the fingerprint of the public ke
 
 A secret key shares the key namespace with flags and configs: `stripe.api-key` can be a secret or a config, not both.
 
-The encryption is X25519, HKDF-SHA256 and AES-256-GCM, with a fresh key for every value.
+The encryption is HKDF-SHA256 and AES-256-GCM with a fresh key for every value. The key exchange is X-Wing, a post-quantum hybrid of X25519 and ML-KEM-768, for `qf2`, and X25519 alone for `qf1`.
 
 ## Minimum SDK versions
 
@@ -79,12 +81,58 @@ The OpenFeature providers read secrets through the SDK they wrap, so the SDK ver
 
 An older SDK does not fail on a secret, which is why this matters:
 
-- **Over the network** (an SDK key), an older SDK returns the encrypted `qf1:...` text as if it were the value. Your code then passes a string like `qf1:QUONFIG_KEYSET_PROD:...` to Stripe or your database, which fails with a confusing credentials error.
+- **Over the network** (an SDK key), an older SDK returns the encrypted `qf1:...` or `qf2:...` text as if it were the value. Your code then passes a string like `qf1:QUONFIG_KEYSET_PROD:...` to Stripe or your database, which fails with a confusing credentials error.
 - **From a local directory** (datadir mode), an older SDK never reads `secrets/`, so the key is missing.
 
 Upgrade every backend service that reads a secret before you create it. When you write the first secret in a workspace, the CLI reminds you and links to this page.
 
+A `qf2` value needs a newer release still; see [Post-quantum secrets (qf2)](#post-quantum-secrets).
+
 **Browser and mobile SDKs never receive secrets.** The JavaScript, React, React Native and Swift SDKs use frontend keys, and Quonfig never sends a secret to a frontend key, whatever the secret's settings. The server-side evaluation endpoints (including OFREP) never return secrets either, because Quonfig cannot decrypt them.
+
+## Post-quantum secrets (qf2) {#post-quantum-secrets}
+
+`qf2` is the post-quantum secret format. It replaces the X25519 key exchange of `qf1` with X-Wing, a hybrid of X25519 and ML-KEM-768 (FIPS 203): a value stays protected as long as either of the two holds. It guards against an attacker who copies your workspace repo today and waits for a quantum computer to read it later.
+
+- **New keysets are qf2.** From `@quonfig/cli` 0.18.0, `qfg keyset create` and `qfg keyset rotate start` always make a qf2 key (`qf2-pub-...`, `qf2-priv-...`). There is no option for qf1.
+- **Existing qf1 keysets keep working.** Nothing changes until you rotate one; its next rotation makes it qf2.
+- **One env var holds both.** `QUONFIG_KEYSET_PROD` may list `qf1-priv-` and `qf2-priv-` entries together, comma-separated, in any order.
+
+### Who can read qf2
+
+Every runtime that reads a qf2 keyset needs at least:
+
+| Reader | First release that reads qf2 | Runtime it needs for qf2 |
+|---|---|---|
+| [Node.js](/docs/sdks/node) `@quonfig/node` | 3.1.0 | Node 24.7 or later |
+| [Go](/docs/sdks/go) `github.com/quonfig/sdk-go/v3` | v3.1.0 | built with Go 1.24 or later |
+| [Python](/docs/sdks/python) `quonfig` | 4.1.0 | `cryptography` 50 or later (its published wheels include ML-KEM) |
+| [Ruby](/docs/sdks/ruby) `quonfig` gem | 3.1.0 | the openssl gem 4.1 or later on OpenSSL 3.5 or later (`gem 'openssl', '>= 4.1'`) |
+| [Java](/docs/sdks/java) `com.quonfig:sdk-java` | 3.1.0 | a JDK with ML-KEM-768: Java 24 or later, or a 17/21 update that has it backported |
+| [.NET](/docs/sdks/dotnet) `Quonfig.Sdk` | 3.1.0 | any supported .NET (ML-KEM comes from BouncyCastle, already a dependency) |
+| [`qfg` CLI](/docs/tools/cli) `@quonfig/cli` | 0.18.0 | Node 24.7 or later |
+
+None of these releases raises the SDK's minimum runtime or adds a dependency; qf1 still works on every runtime the SDK supports. The CLI line covers laptops and CI jobs that run `qfg run` or `qfg get --reveal`.
+
+What happens to a qf2 value elsewhere:
+
+- **A qf2-reading SDK on an older runtime** fails that one read with `unsupported_runtime`. The message names what is missing and the version that has it. SDK startup is not affected, and qf1 values in the same process keep working.
+- **An SDK older than the releases above** fails the read with `unsupported_version`.
+- **Browser and mobile SDKs** never receive secrets, qf1 or qf2.
+
+### Move an existing keyset to qf2
+
+Rotate it with `qfg` 0.18.0 or newer. This is the normal [keyset rotation](#rotate-a-keyset), with one extra check:
+
+1. `qfg keyset rotate start QUONFIG_KEYSET_PROD --private-key-file <path>` makes the new qf2 key.
+2. Put the new `qf2-priv-` entry beside the old `qf1-priv-` entry on every runtime that reads the keyset, comma-separated, and deploy. Paste the entry whole (52 characters) and confirm with `qfg keyset status` on a machine that has it: from the releases above, a malformed `qf2-priv-` entry fails every value on the keyset, qf1 included.
+3. Upgrade every reader to a release and runtime in the table above. `qfg` cannot check this for you.
+4. `qfg keyset rotate finish QUONFIG_KEYSET_PROD --apply` re-encrypts every value to the qf2 key. It prints the reader requirements first.
+5. Drop the old `qf1-priv-` entry, as in [Rotate a keyset](#rotate-a-keyset).
+
+After `rotate finish`, readers older than the minimums above, or on an older runtime, can no longer read that keyset's secrets, including after a rollback to an older image.
+
+Moving to qf2 does not protect values already in your repo's git history: those stay `qf1`. To protect a credential that was stored as qf1, rotate it at its provider and write the new value. See [What rotating a keyset does not do](#what-rotating-a-keyset-does-not-do).
 
 ## Set up a keyset
 
@@ -109,7 +157,7 @@ This makes a new key pair on your machine, commits the public key to `quonfig.js
 
 Private key entry for QUONFIG_KEYSET_PROD, shown once (Quonfig does not keep it):
 
-qf1-priv-...
+qf2-priv-...
 ```
 
 The entry is printed only to a terminal. To keep it off the screen, or when the command's output is captured (a script, CI, an agent), write it to a new file instead:
@@ -126,10 +174,10 @@ Quonfig does not keep the private key. Right away:
 2. Set it as the value of `QUONFIG_KEYSET_PROD` on every server that reads production secrets, through your host's secret settings (Fly secrets, Kubernetes secrets, AWS Secrets Manager, and so on).
 
 ```bash
-QUONFIG_KEYSET_PROD="qf1-priv-..."
+QUONFIG_KEYSET_PROD="qf2-priv-..."
 ```
 
-Don't commit it, log it, or paste it into chat or tickets. Default secret scanners such as gitleaks don't recognize the `qf1-priv-` format; add a rule for `qf1-priv-[A-Za-z0-9_-]{43}` if you want yours to catch one.
+Don't commit it, log it, or paste it into chat or tickets. Default secret scanners such as gitleaks don't recognize the `qf2-priv-` or `qf1-priv-` formats; add a rule for `qf[12]-priv-[A-Za-z0-9_-]{43}` if you want yours to catch one.
 
 ## Write a secret
 
@@ -275,8 +323,10 @@ This makes a new key pair and adds the new public key to the keyset in `quonfig.
 **2. Put both private entries on every server that reads the keyset, and deploy.** The environment variable takes a comma-separated list:
 
 ```bash
-QUONFIG_KEYSET_PROD="qf1-priv-<current>,qf1-priv-<new>"
+QUONFIG_KEYSET_PROD="qf1-priv-<current>,qf2-priv-<new>"
 ```
+
+If the current key is qf1, this rotation makes the keyset qf2: check the extra step in [Move an existing keyset to qf2](#move-an-existing-keyset-to-qf2) before you finish.
 
 Cover everything that reads these secrets: each service, scheduled jobs, CI, and the shells of people who run `qfg run` or `qfg get --reveal`. `qfg keyset status` shows `rotation in progress` with both fingerprints until you finish.
 

@@ -267,7 +267,7 @@ A [secret](/docs/explanations/features/secret-management) is read like any strin
 dsn, ok, err := client.GetStringValue("database.password", nil)
 ```
 
-Reading secrets needs `github.com/quonfig/sdk-go/v2` **2.2.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails, with an error that matches `errors.Is(err, quonfig.ErrUnableToDecrypt)` and names the keyset and fingerprint it needed. Startup and every other config are unaffected. Keysets, writing secrets and what to do on a leak are on the [Secret Management](/docs/explanations/features/secret-management) page.
+Reading secrets needs `github.com/quonfig/sdk-go/v2` **2.2.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. [Post-quantum `qf2:` secrets](/docs/explanations/features/secret-management#post-quantum-secrets) need `github.com/quonfig/sdk-go/v3` **v3.1.0 or newer**, built with Go 1.24 or later. The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails, with an error that matches `errors.Is(err, quonfig.ErrUnableToDecrypt)` and names the keyset and fingerprint it needed. Startup and every other config are unaffected. Keysets, writing secrets and what to do on a leak are on the [Secret Management](/docs/explanations/features/secret-management) page.
 
 ## Developer overrides (`qfg override`)
 
