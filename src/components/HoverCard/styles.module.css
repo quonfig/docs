@@ -1,0 +1,84 @@
+.wrap {
+  position: relative;
+  display: inline-block;
+  cursor: help;
+  outline: none;
+}
+
+.term {
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  border-bottom: 2px dotted var(--ifm-color-primary);
+}
+
+.wrap:focus-visible .term {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.card {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  top: calc(100% + 8px);
+  width: min(360px, 80vw);
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #040035;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(4, 0, 53, 0.25);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease,
+    visibility 0.12s;
+}
+
+/* Bridge the gap so the card stays open while the pointer moves onto it. */
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
+.wrap:hover .card,
+.wrap:focus .card,
+.wrap:focus-within .card {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.row {
+  display: block;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #c9cef6;
+}
+
+.detail {
+  display: block;
+}
