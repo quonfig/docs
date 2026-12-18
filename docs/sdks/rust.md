@@ -2,13 +2,15 @@
 title: Rust
 ---
 
-:::caution Draft
-The Rust SDK is not on crates.io yet. This page describes the first release, `quonfig` 0.1.0.
-:::
-
 ## Install the latest version
 
 [Github](https://github.com/quonfig/sdk-rust) | [crates.io](https://crates.io/crates/quonfig) | [docs.rs](https://docs.rs/quonfig)
+
+```sh
+cargo add quonfig
+```
+
+or in `Cargo.toml`:
 
 ```toml
 [dependencies]
