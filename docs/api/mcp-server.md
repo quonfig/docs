@@ -39,7 +39,7 @@ Twenty-two tools: sixteen reads and six writes.
 | `get_flag` | One flag in full: default rules, per-environment targeting rules, rollouts, variants. |
 | `get_flag_history` | The git commits that changed a flag, newest first. |
 | `list_configs` | List the workspace's configs, with when each last changed. Optionally paginated. |
-| `get_config` | One config in full. A [secret](/docs/explanations/features/secret-management) comes back as its stored `qf1:` or `qf2:` ciphertext. |
+| `get_config` | One config in full. A [secret](/docs/explanations/features/secret-management) comes back as its stored `qf2:` ciphertext. |
 | `get_config_history` | The git commits that changed a config. |
 | `list_log_levels` | One row per service: the fallback level and the per-logger overrides in each scope. |
 | `list_segments` | List the workspace's segments and how many membership rules each has. |

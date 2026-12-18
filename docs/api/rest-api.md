@@ -149,7 +149,7 @@ Two things to know about the values you'll see:
   enums — Quonfig may add values over time, and generated clients should
   tolerate unknown ones.
 - **Secrets stay encrypted.** The config endpoints list secrets too, one
-  entry per key. A secret's `value` is the stored `qf1:...` or `qf2:...` ciphertext.
+  entry per key. A secret's `value` is the stored `qf2:...` ciphertext.
   Decryption happens in your runtime with your private key — Quonfig servers
   can't decrypt. See [Secret Management](/docs/explanations/features/secret-management).
 
@@ -827,7 +827,7 @@ Three properties make this different from `GET /v1/flags/{key}`:
   validation today. Seeing history is the point.
 - **Nothing is resolved.** A secret (the config document endpoints read a
   key's file in `secrets/` when a secret holds it) comes back as its stored
-  `qf1:...` or `qf2:...` ciphertext; an `ENV_VAR` value is the stored `source` and
+  `qf2:...` ciphertext; an `ENV_VAR` value is the stored `source` and
   `lookup` pair. The PUT writes configs only and refuses a secret document. Quonfig servers never decrypt and never read an
   environment variable on your behalf — that happens in your runtime.
 

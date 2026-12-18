@@ -521,7 +521,7 @@ and `@quonfig/react`.
 
 ### Secrets
 
-A [secret](/docs/explanations/features/secret-management) is read like any string config: `quonfig.getString("payments.stripe.key")` returns the **decrypted** string. Reading secrets needs `@quonfig/node` **2.3.0 or newer**; an older release returns the encrypted `qf1:...` text as the value. [Post-quantum `qf2:` secrets](/docs/explanations/features/secret-management#post-quantum-secrets) need **3.1.0 or newer** on Node 24.7 or later.
+A [secret](/docs/explanations/features/secret-management) is read like any string config: `quonfig.getString("payments.stripe.key")` returns the **decrypted** string. Reading secrets needs `@quonfig/node` **3.1.0 or newer** on Node 24.7 or later; an older release fails the read or returns the encrypted `qf2:...` text as the value ([requirements](/docs/explanations/features/secret-management#post-quantum-secrets)).
 
 The SDK decrypts in your process with the private key in the env var the value names, for example `QUONFIG_KEYSET_PROD`. If that variable is missing or doesn't hold the right key, only that read fails: a read that passes a default returns the default, and a read with no default throws a `QuonfigDecryptionError` (under the default `onNoDefault: "error"`) whose `code` names the problem, such as `keyset_missing` or `key_not_held`. Startup and every other config are unaffected. Secrets are always strings, so a JSON secret needs a parse:
 
