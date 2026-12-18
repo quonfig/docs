@@ -290,7 +290,6 @@ qfg keyset rotate abort QUONFIG_KEYSET_PROD      # admin: drop the pending key b
 - `create` and `rotate start` change `quonfig.json`, so they need a workspace admin. Each hands over a private key entry once, after the commit lands. The key is a `qf2-priv-...` entry, and the commands need `qfg` 0.18.0 or newer on Node 24.7 or later ([requirements](/docs/explanations/features/secret-management#post-quantum-secrets)). It is printed only to a terminal; `--private-key-file <path>` writes it to a new file (mode 0600, never overwrites) instead. When stdout is not a terminal (a pipe, CI, an agent), the command refuses unless you pass `--private-key-file` or `--print-private-key`.
 - `rotate finish` needs both private entries in the keyset's env var on the machine that runs it. Without `--apply` it is a dry run. With `--apply` it writes one commit that re-encrypts every value on the keyset to the new key and removes the old public key. No secret's value changes.
 - `rotate abort` refuses once any value is encrypted to the pending key.
-- `qfg secret create-keyset` and `qfg secret status` are the old names of `create` and `status`. They still run and print a deprecation warning.
 
 See [Rotate a keyset](/docs/explanations/features/secret-management#rotate-a-keyset) for the full order of steps, including when each server can drop the old private key.
 
